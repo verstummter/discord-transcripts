@@ -1,5 +1,5 @@
 /**
- * Showcase: Generates a polished, realistic-looking transcript for README screenshots/GIFs.
+ * Showcase: a realistic transcript used for the README screenshots.
  *
  * Run with: bun run examples/showcase.ts
  * Output:   showcase.html
@@ -15,8 +15,6 @@ import {
   type DiscordPoll,
   type DiscordUser,
 } from "@getoeteter/discord-transcripts";
-
-// ─── Users ───
 
 const geto = { id: "1", username: "getoeteter", globalName: "getoeteter", avatar: "https://cdn.boobs.rip/pfp.png", discriminator: "5", bot: false };
 const kai  = { id: "2", username: "kaizen", globalName: "Kai", avatar: null, discriminator: "1", bot: false };
@@ -34,8 +32,6 @@ const m = (content: string, author: DiscordUser, minutes: number, extra: Partial
   timestamp: t(minutes),
   ...extra,
 });
-
-// ─── Data ───
 
 const data: TranscriptData = {
   guild: { id: "1", name: "Nebula Labs", icon: "https://cdn.discordapp.com/embed/avatars/2.png" },
@@ -62,7 +58,6 @@ const data: TranscriptData = {
     "4": [],
   },
   messages: [
-    // ─── Natural conversation start ───
     m("hey everyone! just pushed the new markdown parser 🎉", geto, 0),
     m("it supports **bold**, *italic*, __underline__, ~~strikethrough~~, `inline code`, and ||spoilers|| now", geto, 0.5),
 
@@ -90,9 +85,8 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ─── Bot embed ───
-    m("", mira, 5, {
-      content: "Here's the latest build status:",
+    // Bot embed
+    m("Here's the latest build status:", mira, 5, {
       embeds: [
         {
           title: "Build #247 — Passed",
@@ -114,12 +108,12 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ─── Mentions & timestamps ───
+    // Mentions & timestamps
     m(`nice work <@1>! when's the release? <@&200> should review first\n\ndeadline is <t:${Math.floor(new Date("2026-03-20T18:00:00Z").getTime() / 1000)}:R>`, kai, 7, {
       mentions: [{ id: "1", username: "getoeteter" }],
     }),
 
-    // ─── Image attachment ───
+    // Image attachment
     m("here's a preview of the dark theme output:", nova, 9, {
       attachments: [
         {
@@ -136,10 +130,10 @@ const data: TranscriptData = {
 
     m("looks great! the light theme also works btw", kai, 10),
 
-    // ─── Spoiler ───
+    // Spoiler
     m("||sneak peek of the next feature 👀||", geto, 11),
 
-    // ─── Bot with V1 components ───
+    // Bot with V1 components
     m("New release ready! Pick your notification preference:", mira, 13, {
       components: [
         {
@@ -154,7 +148,7 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ─── Slash command context ───
+    // Slash command context
     m("Searching for user `kai`...", mira, 16, {
       type: DiscordMessageType.ChatInputCommand,
       interaction: {
@@ -172,7 +166,7 @@ const data: TranscriptData = {
       }],
     }),
 
-    // ─── Thread with expandable messages ───
+    // Thread with expandable messages
     m("should we add PDF export? let's discuss in a thread", nova, 17, {
       thread: {
         id: "t1",
@@ -190,9 +184,8 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ─── Poll ───
-    m("", geto, 19, {
-      content: "Quick poll for the team:",
+    // Poll
+    m("Quick poll for the team:", geto, 19, {
       poll: {
         question: { text: "What should we prioritize next?" },
         answers: [
@@ -206,9 +199,8 @@ const data: TranscriptData = {
       } satisfies DiscordPoll,
     }),
 
-    // ─── Voice message ───
+    // Voice message
     m("", nova, 20, {
-      content: "",
       voiceMessage: {
         duration: 12,
         waveform: Buffer.from(Array.from({ length: 48 }, () => Math.floor(Math.random() * 200 + 30))).toString("base64"),
@@ -222,12 +214,10 @@ const data: TranscriptData = {
       }],
     }),
 
-    // ─── AutoMod message ───
-    m("", mira, 21, {
-      type: DiscordMessageType.AutoModerationAction,
-    }),
+    // AutoMod message
+    m("", mira, 21, { type: DiscordMessageType.AutoModerationAction }),
 
-    // ─── Embed with rich fields ───
+    // Embed with rich fields
     m("", mira, 17, {
       embeds: [
         {
@@ -247,7 +237,7 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ─── V2 Container ───
+    // V2 Container
     m("", mira, 19, {
       components: [
         {
@@ -271,7 +261,6 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ─── Closing messages ───
     m("this is awesome, great work team! 🎊", kai, 20, {
       reactions: [
         { emoji: { name: "❤️", id: null }, count: 5 },

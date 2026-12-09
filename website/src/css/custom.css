@@ -125,7 +125,7 @@ table {
   font-weight: 600;
 }
 
-/* Doc page content max width */
+/* Doc headings */
 .markdown {
   --ifm-heading-margin-bottom: 0.75rem;
 }

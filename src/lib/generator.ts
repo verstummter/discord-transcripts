@@ -1,4 +1,5 @@
 import type {
+  DiscordUser,
   TranscriptData,
   TranscriptOptions,
   DiscordMessage,
@@ -7,7 +8,7 @@ import type {
   DiscordReaction,
   DiscordComponent,
   DiscordRole,
-  DiscordMessageType,
+  DiscordChannel,
   DiscordPoll,
   DiscordMessageSnapshot,
   DiscordSticker,
@@ -28,10 +29,10 @@ import {
   hourOfDay,
   parseInlinePreview,
   isEmojiOnly,
+  emojiUrl,
+  guildIconUrl,
 } from "./markdown.js";
 import { TRANSCRIPT_CSS } from "./transcript-css.js";
-
-// ─── Inline SVG Icons ───
 
 const ICONS = {
   hash: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M5.88657 21C5.57547 21 5.3399 20.7189 5.39427 20.4126L6.00001 17H2.59511C2.28449 17 2.04905 16.7198 2.10259 16.4138L2.27759 15.4138C2.31946 15.1746 2.52722 15 2.77011 15H6.35001L7.41001 9H4.00511C3.69449 9 3.45905 8.71977 3.51259 8.41381L3.68759 7.41381C3.72946 7.17456 3.93722 7 4.18011 7H7.76001L8.39677 3.41262C8.43914 3.17391 8.64664 3 8.88907 3H9.87344C10.1845 3 10.4201 3.28107 10.3657 3.58738L9.76001 7H15.76L16.3968 3.41262C16.4391 3.17391 16.6466 3 16.8891 3H17.8734C18.1845 3 18.4201 3.28107 18.3657 3.58738L17.76 7H21.1649C21.4755 7 21.711 7.28023 21.6574 7.58619L21.4824 8.58619C21.4406 8.82544 21.2328 9 20.9899 9H17.41L16.35 15H19.7549C20.0655 15 20.301 15.2802 20.2474 15.5862L20.0724 16.5862C20.0306 16.8254 19.8228 17 19.5799 17H16L15.3632 20.5874C15.3209 20.8261 15.1134 21 14.8709 21H13.8866C13.5755 21 13.3399 20.7189 13.3943 20.4126L14 17H8.00001L7.36325 20.5874C7.32088 20.8261 7.11337 21 6.87094 21H5.88657ZM9.41045 9L8.35045 15H14.3504L15.4104 9H9.41045Z"/></svg>',
@@ -55,8 +56,6 @@ const ICONS = {
   calendar: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>',
   chevron: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9.29 6.71a1 1 0 0 0 0 1.41L13.17 12l-3.88 3.88a1 1 0 1 0 1.42 1.41l4.59-4.59a1 1 0 0 0 0-1.41L10.71 6.7a1 1 0 0 0-1.42 0z"/></svg>',
 };
-
-// ─── Escape helpers ───
 
 function esc(text: string): string {
   return text
@@ -94,6 +93,27 @@ function resolveMedia(url: string): string {
   return _mediaMap?.get(url) ?? url;
 }
 
+type Mention = { id: string; username: string };
+
+/** Lookups used to resolve role, channel and user mentions in markdown */
+interface MarkdownContext {
+  roles?: Record<string, DiscordRole>;
+  channels?: Record<string, DiscordChannel>;
+  mentions?: Mention[];
+}
+
+/** Transcript data plus lookups computed once per render */
+interface RenderData extends TranscriptData {
+  /** Every message author and mentioned user, so any <@userId> can resolve */
+  mentions: Mention[];
+  /** IDs of messages present in this transcript, so replies can link to their target */
+  messageIds: Set<string>;
+}
+
+function markdown(text: string, ctx?: MarkdownContext): string {
+  return parseDiscordMarkdown(text, ctx?.roles, ctx?.channels, ctx?.mentions, _mediaMap);
+}
+
 /**
  * Neutralise anything that could close the <style> block.
  * The HTML parser ends a style element at `</style` in any letter case, so a
@@ -104,8 +124,6 @@ function resolveMedia(url: string): string {
 function sanitizeCss(css: string): string {
   return css.replace(/<\/(?=style)/gi, "<\\/");
 }
-
-// ─── Options ───
 
 const DEFAULT_OPTIONS: TranscriptOptions = {
   theme: "dark",
@@ -122,12 +140,7 @@ const DEFAULT_OPTIONS: TranscriptOptions = {
   compact: false,
 };
 
-// ─── Main Generator ───
-
-/**
- * Generate a complete standalone HTML document from Discord transcript data.
- * Produces string-based HTML - no React SSR dependency.
- */
+/** Generate a complete standalone HTML document from Discord transcript data. */
 export function generateTranscriptHtml(
   data: TranscriptData,
   options?: TranscriptOptions,
@@ -161,15 +174,13 @@ function buildDocument(data: TranscriptData, opts: TranscriptOptions): string {
 
   const customCss = opts.customCss ? sanitizeCss(opts.customCss) : "";
 
-  // Pagination
   const paginationScript = opts.messagesPerPage ? buildPaginationScript(opts.messagesPerPage) : "";
 
-  // JSON export
   const jsonBlock = opts.includeJson
     ? `<script type="application/json" id="discord-transcript-json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`
     : "";
 
-  const html = `<!DOCTYPE html>
+  return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
@@ -205,10 +216,7 @@ ${paginationScript}
 </script>
 </body>
 </html>`;
-  return html;
 }
-
-// ─── Embedded Script Builder ───
 
 function buildEmbeddedScript(opts: TranscriptOptions): string {
   const parts: string[] = [];
@@ -361,32 +369,28 @@ window.addEventListener('hashchange',fromHash);
 show();fromHash()})();`;
 }
 
-// ─── Transcript Body ───
-
-function renderTranscript(data: TranscriptData, opts: TranscriptOptions): string {
+function renderTranscript(transcript: TranscriptData, opts: TranscriptOptions): string {
   const parts: string[] = [];
 
-  // Build a global mentions map from all message authors so any <@userId> can resolve
-  const globalMentions: Array<{ id: string; username: string }> = [];
+  const mentions: Mention[] = [];
   const seenIds = new Set<string>();
-  for (const msg of data.messages) {
+  for (const msg of transcript.messages) {
     if (!seenIds.has(msg.author.id)) {
       seenIds.add(msg.author.id);
-      globalMentions.push({ id: msg.author.id, username: msg.author.globalName || msg.author.username });
+      mentions.push({ id: msg.author.id, username: msg.author.globalName || msg.author.username });
     }
-    if (msg.mentions) {
-      for (const m of msg.mentions) {
-        if (!seenIds.has(m.id)) {
-          seenIds.add(m.id);
-          globalMentions.push({ id: m.id, username: m.username });
-        }
+    for (const m of msg.mentions ?? []) {
+      if (!seenIds.has(m.id)) {
+        seenIds.add(m.id);
+        mentions.push({ id: m.id, username: m.username });
       }
     }
   }
-  // Attach to data so renderMessage can access it
-  (data as any)._globalMentions = globalMentions;
-  // IDs of messages present in this transcript, so replies can link to their target
-  (data as any)._messageIds = new Set(data.messages.map((m) => m.id));
+  const data: RenderData = {
+    ...transcript,
+    mentions,
+    messageIds: new Set(transcript.messages.map((m) => m.id)),
+  };
 
   const tools = renderTools(opts);
   if (opts.showHeader !== false) {
@@ -424,7 +428,6 @@ function renderTranscript(data: TranscriptData, opts: TranscriptOptions): string
     parts.push(`<div class="discord-search-empty" id="discord-search-empty"><div class="discord-search-empty-icon">${ICONS.search}</div><div class="discord-search-empty-title">No results found</div><div>No messages match your search.</div></div>`);
   }
 
-  // User statistics
   if (opts.showUserStats) {
     parts.push(renderUserStats(data));
   }
@@ -438,8 +441,6 @@ function renderTranscript(data: TranscriptData, opts: TranscriptOptions): string
 
   return parts.join("\n");
 }
-
-// ─── Header ───
 
 function seenAuthors(messages: DiscordMessage[]): number {
   return new Set(messages.map((m) => m.author.id)).size;
@@ -464,7 +465,7 @@ function renderHeader(data: TranscriptData, tools: string, participants: number)
   const { channel, guild } = data;
   const messageCount = data.totalMessages ?? data.messages.length;
   const guildIcon = guild?.icon
-    ? `<img src="${esc(resolveMedia(guild.icon.startsWith("https://") || guild.icon.startsWith("http://") ? guild.icon : `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.webp?size=64`))}" alt="" class="discord-guild-icon" loading="lazy" />`
+    ? `<img src="${esc(resolveMedia(guildIconUrl(guild.id, guild.icon)))}" alt="" class="discord-guild-icon" loading="lazy" />`
     : "";
   const guildName = guild?.name
     ? `<span class="discord-guild-name">${esc(guild.name)}</span><span class="discord-header-sep">${ICONS.chevron}</span>`
@@ -495,13 +496,11 @@ ${tools}
 }
 
 function getChannelIconHtml(type: number): string {
-  if (type === 2 || type === 13) return `<span class="discord-channel-icon">${ICONS.voice}</span>`;
-  if (type === 5) return `<span class="discord-channel-icon">${ICONS.announce}</span>`;
-  if (isThreadType(type)) return `<span class="discord-channel-icon">${ICONS.thread}</span>`;
-  return `<span class="discord-channel-icon">${ICONS.hash}</span>`;
+  return `<span class="discord-channel-icon">${getChannelIcon(type)}</span>`;
 }
 
-function getChannelBeginningIcon(type: number): string {
+/** Voice and stage, announcement, thread, otherwise text */
+function getChannelIcon(type: number): string {
   if (type === 2 || type === 13) return ICONS.voice;
   if (type === 5) return ICONS.announce;
   if (isThreadType(type)) return ICONS.thread;
@@ -513,10 +512,8 @@ function isThreadType(type: number): boolean {
   return type === 10 || type === 11 || type === 12;
 }
 
-// ─── Channel Beginning ───
-
 function renderChannelBeginning(channel: TranscriptData["channel"]): string {
-  const icon = getChannelBeginningIcon(channel.type);
+  const icon = getChannelIcon(channel.type);
   const topic = channel.topic
     ? `<p class="discord-channel-beginning-topic">${esc(channel.topic)}</p>`
     : "";
@@ -528,12 +525,10 @@ ${topic}
 </div>`;
 }
 
-// ─── Message ───
-
 function renderMessage(
   message: DiscordMessage,
   opts: TranscriptOptions,
-  data: TranscriptData,
+  data: RenderData,
   isGroupStart: boolean,
 ): string {
   const system = getSystemMessageText(message);
@@ -576,8 +571,8 @@ ${author}${system.html}
     parts.push(`<div class="discord-interaction-context">
 ${intAvatar}
 <span class="discord-interaction-user">${esc(intUser.globalName || intUser.username)}</span>
-<span class="discord-interaction-label"> used </span>
-<span class="discord-interaction-command">${ICONS.slashCommand}${esc(message.interaction.name)}</span>
+<span class="discord-interaction-label"> used ${message.interaction.name ? "" : "a command"}</span>
+${message.interaction.name ? `<span class="discord-interaction-command">${ICONS.slashCommand}${esc(message.interaction.name)}</span>` : ""}
 </div>`);
   }
 
@@ -589,10 +584,10 @@ ${intAvatar}
         ? `<img src="${esc(resolveMedia(getAvatarUrl(ref.author.id, ref.author.avatar, ref.author.discriminator)))}" alt="" class="discord-reply-avatar" width="16" height="16" loading="lazy" />`
         : "";
     const refContent = ref.content
-      ? parseInlinePreview(ref.content, data.roles, data.channels, (data as any)._globalMentions, _mediaMap)
+      ? parseInlinePreview(ref.content, data.roles, data.channels, data.mentions, _mediaMap)
       : `<em>Click to see attachment</em>`;
     // Link to the original message when it is part of this transcript
-    const canJump = !!ref.id && (data as any)._messageIds?.has(ref.id);
+    const canJump = !!ref.id && data.messageIds.has(ref.id);
     const jumpOpen = canJump ? `<a class="discord-reply-link" href="#msg-${esc(ref.id)}" title="Jump to message">` : "";
     const jumpClose = canJump ? `</a>` : "";
     parts.push(`<div class="discord-reply-context">
@@ -609,7 +604,6 @@ ${jumpOpen}<span class="discord-reply-username">${esc(ref.author.globalName || r
 
   parts.push(`<div class="discord-message-body">`);
 
-  // Avatar
   if (isGroupStart && opts.showAvatars !== false) {
     const avatarUrl = resolveMedia(getAvatarUrl(
       message.author.id,
@@ -621,7 +615,6 @@ ${jumpOpen}<span class="discord-reply-username">${esc(ref.author.globalName || r
 </div>`);
   }
 
-  // Gutter for grouped
   if (!isGroupStart) {
     const shortTime = formatDate(new Date(message.timestamp), { hour: "2-digit", minute: "2-digit" }, "time");
     parts.push(
@@ -631,7 +624,6 @@ ${jumpOpen}<span class="discord-reply-username">${esc(ref.author.globalName || r
 
   parts.push(`<div class="discord-message-content-wrapper">`);
 
-  // Header
   if (isGroupStart) {
     const nameStyle =
       opts.showRoleColors !== false && userColor
@@ -657,37 +649,22 @@ ${botBadge}${pinIcon}${timestamp}${headerEdited}
 </div>`);
   }
 
-  // Merge per-message mentions with global mentions
-  const allMentions = (data as any)._globalMentions ?? message.mentions ?? [];
-
-  // Content
   if (message.content) {
-    const parsedContent = parseDiscordMarkdown(
-      message.content,
-      data.roles,
-      data.channels,
-      allMentions,
-      _mediaMap,
-    );
+    const parsedContent = markdown(message.content, data);
     // Like Discord, (edited) follows the text, and emoji-only messages are shown large
     const jumboClass = isEmojiOnly(message.content) ? " discord-jumbo" : "";
     const editedInline = edited ? ` ${edited}` : "";
     parts.push(`<div class="discord-message-text${jumboClass}">${parsedContent}${editedInline}</div>`);
   }
 
-  // Forwarded messages
-  if (message.messageSnapshots?.length) {
-    for (const snapshot of message.messageSnapshots) {
-      parts.push(renderForwarded(snapshot, opts, data, allMentions));
-    }
+  for (const snapshot of message.messageSnapshots ?? []) {
+    parts.push(renderForwarded(snapshot, opts, data));
   }
 
-  // Stickers
   if (message.stickers?.length) {
     parts.push(`<div class="discord-stickers">${message.stickers.map(renderSticker).join("")}</div>`);
   }
 
-  // Voice message
   if (message.voiceMessage) {
     parts.push(renderVoiceMessage(message));
   }
@@ -706,31 +683,26 @@ ${botBadge}${pinIcon}${timestamp}${headerEdited}
     }
   }
 
-  // Embeds
   if (opts.showEmbeds !== false && message.embeds?.length) {
     parts.push(`<div class="discord-embeds">`);
     for (const embed of message.embeds) {
-      parts.push(renderEmbed(embed, { roles: data.roles, channels: data.channels, mentions: allMentions }, opts.collapsibleEmbeds));
+      parts.push(renderEmbed(embed, data, opts.collapsibleEmbeds));
     }
     parts.push(`</div>`);
   }
 
-  // Components
   if (message.components?.length) {
-    parts.push(renderComponents(message.components, { roles: data.roles, channels: data.channels, mentions: allMentions }, opts.customRenderers));
+    parts.push(renderComponents(message.components, data, opts.customRenderers));
   }
 
-  // Poll
   if (message.poll) {
     parts.push(renderPoll(message.poll));
   }
 
-  // Reactions
   if (opts.showReactions !== false && message.reactions?.length) {
     parts.push(renderReactions(message.reactions));
   }
 
-  // Thread
   if (opts.showThreads !== false && message.thread) {
     const threadCount =
       message.thread.messageCount !== undefined
@@ -742,7 +714,6 @@ ${botBadge}${pinIcon}${timestamp}${headerEdited}
 ${threadCount}
 </div>`);
 
-    // Thread expansion
     if (opts.expandThreads && message.thread.messages?.length) {
       parts.push(`<div class="discord-thread-expand">
 <div class="discord-thread-expand-toggle">${ICONS.chevron} <span>Show thread</span></div>
@@ -758,8 +729,6 @@ ${threadCount}
   return parts.join("\n");
 }
 
-// ─── Sticker ───
-
 /** Lottie stickers (format 3) are JSON animations, so they get a labelled placeholder */
 function renderSticker(sticker: DiscordSticker): string {
   if (sticker.url && sticker.formatType !== 3) {
@@ -768,20 +737,17 @@ function renderSticker(sticker: DiscordSticker): string {
   return `<div class="discord-sticker"><div class="discord-sticker-placeholder" title="Sticker">${esc(sticker.name)}</div></div>`;
 }
 
-// ─── Forwarded Message ───
-
 function renderForwarded(
   snapshot: DiscordMessageSnapshot,
   opts: TranscriptOptions,
-  data: TranscriptData,
-  mentions: Array<{ id: string; username: string }>,
+  data: RenderData,
 ): string {
   const parts: string[] = [];
   parts.push(`<div class="discord-forwarded">
 <div class="discord-forwarded-label">${ICONS.forward}<span>Forwarded</span></div>`);
 
   if (snapshot.content) {
-    parts.push(`<div class="discord-message-text">${parseDiscordMarkdown(snapshot.content, data.roles, data.channels, mentions, _mediaMap)}</div>`);
+    parts.push(`<div class="discord-message-text">${markdown(snapshot.content, data)}</div>`);
   }
 
   if (snapshot.stickers?.length) {
@@ -797,7 +763,7 @@ function renderForwarded(
   if (opts.showEmbeds !== false && snapshot.embeds?.length) {
     parts.push(`<div class="discord-embeds">`);
     for (const embed of snapshot.embeds) {
-      parts.push(renderEmbed(embed, { roles: data.roles, channels: data.channels, mentions }, opts.collapsibleEmbeds));
+      parts.push(renderEmbed(embed, data, opts.collapsibleEmbeds));
     }
     parts.push(`</div>`);
   }
@@ -810,9 +776,7 @@ function renderForwarded(
   return parts.join("\n");
 }
 
-// ─── Embed ───
-
-function renderEmbed(embed: DiscordEmbed, ctx?: { roles?: Record<string, DiscordRole>; channels?: Record<string, { id: string; name: string }>; mentions?: Array<{ id: string; username: string }> }, collapsible?: boolean): string {
+function renderEmbed(embed: DiscordEmbed, ctx?: MarkdownContext, collapsible?: boolean): string {
   // GIF embeds (Tenor, Giphy, etc.) - render as inline autoplay video
   if (embed.type === "gifv" && (embed.video?.url || embed.thumbnail?.url)) {
     const videoUrl = embed.video?.proxyUrl || embed.video?.url;
@@ -851,7 +815,7 @@ function renderEmbed(embed: DiscordEmbed, ctx?: { roles?: Record<string, Discord
     const icon = embed.author.iconUrl
       ? `<img src="${esc(resolveMedia(embed.author.iconUrl))}" alt="" class="discord-embed-author-icon" width="24" height="24" loading="lazy" />`
       : "";
-    const authorParsed = parseDiscordMarkdown(embed.author.name, ctx?.roles, ctx?.channels as any, ctx?.mentions, _mediaMap);
+    const authorParsed = markdown(embed.author.name, ctx);
     const name = embed.author.url
       ? `<a href="${esc(sanitizeUrl(embed.author.url))}" class="discord-embed-author-name discord-link" target="_blank" rel="noopener noreferrer">${authorParsed}</a>`
       : `<span class="discord-embed-author-name">${authorParsed}</span>`;
@@ -859,7 +823,7 @@ function renderEmbed(embed: DiscordEmbed, ctx?: { roles?: Record<string, Discord
   }
 
   if (embed.title) {
-    const titleParsed = parseDiscordMarkdown(embed.title, ctx?.roles, ctx?.channels as any, ctx?.mentions, _mediaMap);
+    const titleParsed = markdown(embed.title, ctx);
     const titleContent = embed.url
       ? `<a href="${esc(sanitizeUrl(embed.url))}" class="discord-link" target="_blank" rel="noopener noreferrer">${titleParsed}</a>`
       : titleParsed;
@@ -868,7 +832,7 @@ function renderEmbed(embed: DiscordEmbed, ctx?: { roles?: Record<string, Discord
 
   if (embed.description) {
     parts.push(
-      `<div class="discord-embed-description">${parseDiscordMarkdown(embed.description, ctx?.roles, ctx?.channels as any, ctx?.mentions, _mediaMap)}</div>`,
+      `<div class="discord-embed-description">${markdown(embed.description, ctx)}</div>`,
     );
   }
 
@@ -878,7 +842,7 @@ function renderEmbed(embed: DiscordEmbed, ctx?: { roles?: Record<string, Discord
       const inlineClass = field.inline ? " discord-embed-field-inline" : "";
       parts.push(`<div class="discord-embed-field${inlineClass}">
 <div class="discord-embed-field-name">${esc(field.name)}</div>
-<div class="discord-embed-field-value">${parseDiscordMarkdown(field.value, ctx?.roles, ctx?.channels as any, ctx?.mentions, _mediaMap)}</div>
+<div class="discord-embed-field-value">${markdown(field.value, ctx)}</div>
 </div>`);
     }
     parts.push(`</div>`);
@@ -923,7 +887,7 @@ function renderEmbed(embed: DiscordEmbed, ctx?: { roles?: Record<string, Discord
     const ts = embed.timestamp
       ? `<span class="discord-embed-footer-separator"> &bull; ${esc(formatDate(new Date(embed.timestamp)))}</span>`
       : "";
-    const footerParsed = parseDiscordMarkdown(embed.footer.text, ctx?.roles, ctx?.channels as any, ctx?.mentions, _mediaMap);
+    const footerParsed = markdown(embed.footer.text, ctx);
     parts.push(
       `<div class="discord-embed-footer">${icon}<span class="discord-embed-footer-text">${footerParsed}</span>${ts}</div>`,
     );
@@ -932,8 +896,6 @@ function renderEmbed(embed: DiscordEmbed, ctx?: { roles?: Record<string, Discord
   parts.push(`</div>`);
   return parts.join("\n");
 }
-
-// ─── Attachment ───
 
 function renderAttachment(att: DiscordAttachment, maxWidth = 400): string {
   const isSpoiler = att.spoiler || att.filename.startsWith("SPOILER_");
@@ -982,15 +944,11 @@ function renderAttachment(att: DiscordAttachment, maxWidth = 400): string {
 </div></div>`;
 }
 
-// ─── Reactions ───
-
 function renderReactions(reactions: DiscordReaction[]): string {
   const items = reactions.map((r) => {
     let emojiHtml: string;
     if (r.emoji.id) {
-      const ext = r.emoji.animated ? "gif" : "webp";
-      const url = `https://cdn.discordapp.com/emojis/${r.emoji.id}.${ext}?size=48&quality=lossless`;
-      emojiHtml = `<img src="${esc(resolveMedia(url))}" alt=":${esc(r.emoji.name)}:" class="discord-reaction-emoji-custom" width="18" height="18" loading="lazy" />`;
+      emojiHtml = `<img src="${esc(resolveMedia(emojiUrl(r.emoji.id, r.emoji.animated)))}" alt=":${esc(r.emoji.name)}:" class="discord-reaction-emoji-custom" width="18" height="18" loading="lazy" />`;
     } else {
       emojiHtml = `<span class="discord-reaction-emoji-unicode">${esc(r.emoji.name)}</span>`;
     }
@@ -999,11 +957,9 @@ function renderReactions(reactions: DiscordReaction[]): string {
   return `<div class="discord-reactions">${items.join("")}</div>`;
 }
 
-// ─── Components ───
-
 function renderComponents(
   components: DiscordComponent[],
-  context?: { roles?: Record<string, DiscordRole>; channels?: Record<string, { id: string; name: string }>; mentions?: Array<{ id: string; username: string }> },
+  context?: MarkdownContext,
   customRenderers?: Record<number, (component: DiscordComponent) => string>,
 ): string {
   return components.map((c) => {
@@ -1014,7 +970,7 @@ function renderComponents(
 
 function renderSingleComponent(
   c: DiscordComponent,
-  ctx?: { roles?: Record<string, DiscordRole>; channels?: Record<string, { id: string; name: string }>; mentions?: Array<{ id: string; username: string }> },
+  ctx?: MarkdownContext,
   customRenderers?: Record<number, (component: DiscordComponent) => string>,
 ): string {
   switch (c.type) {
@@ -1028,7 +984,7 @@ function renderSingleComponent(
 
     // V1: Select menus (3-8)
     case 3: case 4: case 5: case 6: case 7: case 8:
-      return `<div class="discord-select"><span class="discord-select-placeholder">${esc(c.label || "Make a selection")}</span></div>`;
+      return renderSelect(c);
 
     // V2: Section (9)
     case 9:
@@ -1070,12 +1026,15 @@ function renderSingleComponent(
 function renderActionRow(row: DiscordComponent): string {
   const items = (row.components ?? []).map((c) => {
     if (c.type === 2) return renderButton(c);
-    if (c.type >= 3 && c.type <= 8) {
-      return `<div class="discord-select"><span class="discord-select-placeholder">${esc(c.label || "Make a selection")}</span></div>`;
-    }
+    if (c.type >= 3 && c.type <= 8) return renderSelect(c);
     return "";
   });
   return `<div class="discord-component-row">${items.join("")}</div>`;
+}
+
+/** Select menus (types 3-8) are shown as their closed placeholder */
+function renderSelect(c: DiscordComponent): string {
+  return `<div class="discord-select"><span class="discord-select-placeholder">${esc(c.label || "Make a selection")}</span></div>`;
 }
 
 function renderButton(c: DiscordComponent): string {
@@ -1083,10 +1042,7 @@ function renderButton(c: DiscordComponent): string {
   const disabledClass = c.disabled ? " discord-button-disabled" : "";
   const emoji = c.emoji
     ? c.emoji.id
-      ? (() => {
-        const ext = c.emoji!.animated ? "gif" : "webp";
-        return `<img src="${esc(resolveMedia(`https://cdn.discordapp.com/emojis/${c.emoji!.id}.${ext}?size=48&quality=lossless`))}" alt=":${esc(c.emoji!.name)}:" class="discord-button-emoji" width="18" height="18" loading="lazy" />`;
-      })()
+      ? `<img src="${esc(resolveMedia(emojiUrl(c.emoji.id, c.emoji.animated)))}" alt=":${esc(c.emoji.name)}:" class="discord-button-emoji" width="18" height="18" loading="lazy" />`
       : `<span class="discord-button-emoji">${esc(c.emoji.name)}</span>`
     : "";
   const label = c.label ? esc(c.label) : "";
@@ -1098,7 +1054,7 @@ function renderButton(c: DiscordComponent): string {
 
 function renderContainer(
   c: DiscordComponent,
-  ctx?: { roles?: Record<string, DiscordRole>; channels?: Record<string, { id: string; name: string }>; mentions?: Array<{ id: string; username: string }> },
+  ctx?: MarkdownContext,
   customRenderers?: Record<number, (component: DiscordComponent) => string>,
 ): string {
   const accentStyle = c.accentColor ? ` style="border-left: 3px solid ${colorIntToHex(c.accentColor)}"` : "";
@@ -1110,7 +1066,7 @@ function renderContainer(
 
 function renderSection(
   c: DiscordComponent,
-  ctx?: { roles?: Record<string, DiscordRole>; channels?: Record<string, { id: string; name: string }>; mentions?: Array<{ id: string; username: string }> },
+  ctx?: MarkdownContext,
   customRenderers?: Record<number, (component: DiscordComponent) => string>,
 ): string {
   const textParts = renderComponents(c.components ?? [], ctx, customRenderers);
@@ -1122,16 +1078,9 @@ function renderSection(
 
 function renderTextDisplay(
   c: DiscordComponent,
-  ctx?: { roles?: Record<string, DiscordRole>; channels?: Record<string, { id: string; name: string }>; mentions?: Array<{ id: string; username: string }> },
+  ctx?: MarkdownContext,
 ): string {
-  const parsed = parseDiscordMarkdown(
-    c.content ?? "",
-    ctx?.roles,
-    ctx?.channels as Record<string, { id: string; name: string; type: number }> | undefined,
-    ctx?.mentions,
-    _mediaMap,
-  );
-  return `<div class="discord-v2-text-display">${parsed}</div>`;
+  return `<div class="discord-v2-text-display">${markdown(c.content ?? "", ctx)}</div>`;
 }
 
 function renderThumbnail(c: DiscordComponent): string {
@@ -1175,8 +1124,6 @@ function getButtonStyleClass(style?: number): string {
   }
 }
 
-// ─── Poll ───
-
 function renderPoll(poll: DiscordPoll): string {
   const totalVotes = poll.answers.reduce((sum, a) => sum + (a.count ?? 0), 0);
   const maxVotes = Math.max(...poll.answers.map(a => a.count ?? 0), 1);
@@ -1193,10 +1140,11 @@ function renderPoll(poll: DiscordPoll): string {
     const barWidth = totalVotes > 0 ? Math.round((count / maxVotes) * 100) : 0;
     const isWinner = poll.isFinalized && count === maxVotes && count > 0;
     const winnerClass = isWinner ? " discord-poll-answer-winner" : "";
-    const emojiHtml = answer.pollMedia.emoji
-      ? answer.pollMedia.emoji.id
-        ? `<img src="${esc(resolveMedia(`https://cdn.discordapp.com/emojis/${answer.pollMedia.emoji.id}.webp?size=48`))}" alt="" class="discord-poll-emoji" width="22" height="22" />`
-        : `<span class="discord-poll-emoji">${esc(answer.pollMedia.emoji.name)}</span>`
+    const emoji = answer.pollMedia.emoji;
+    const emojiHtml = emoji
+      ? emoji.id
+        ? `<img src="${esc(resolveMedia(emojiUrl(emoji.id, emoji.animated)))}" alt="" class="discord-poll-emoji" width="22" height="22" />`
+        : `<span class="discord-poll-emoji">${esc(emoji.name)}</span>`
       : "";
 
     parts.push(`<div class="discord-poll-answer${winnerClass}">
@@ -1211,8 +1159,6 @@ function renderPoll(poll: DiscordPoll): string {
   return parts.join("\n");
 }
 
-// ─── Voice Message ───
-
 function renderVoiceMessage(message: DiscordMessage): string {
   const vm = message.voiceMessage!;
   const audioAtt = message.attachments?.find(a => a.contentType?.startsWith("audio/"));
@@ -1222,23 +1168,18 @@ function renderVoiceMessage(message: DiscordMessage): string {
   const secs = Math.floor(duration % 60);
   const durationStr = `${mins}:${secs.toString().padStart(2, "0")}`;
 
-  // Decode waveform from base64 to bar heights
-  let bars = "";
+  // The waveform is base64 bytes, one amplitude (0-255) per bar; flat bars when missing
+  let bars = '<div class="discord-voice-bar" style="height:8px"></div>'.repeat(32);
   if (vm.waveform) {
     try {
       const raw = Buffer.from(vm.waveform, "base64");
-      const barCount = Math.min(raw.length, 64);
       const barsArr: string[] = [];
-      for (let i = 0; i < barCount; i++) {
+      for (let i = 0; i < Math.min(raw.length, 64); i++) {
         const h = Math.max(4, Math.round((raw[i] / 255) * 28));
         barsArr.push(`<div class="discord-voice-bar" style="height:${h}px"></div>`);
       }
       bars = barsArr.join("");
-    } catch {
-      bars = Array(32).fill('<div class="discord-voice-bar" style="height:8px"></div>').join("");
-    }
-  } else {
-    bars = Array(32).fill('<div class="discord-voice-bar" style="height:8px"></div>').join("");
+    } catch { }
   }
 
   return `<div class="discord-voice-message">
@@ -1249,26 +1190,12 @@ ${audioUrl ? `<audio preload="metadata" class="discord-voice-audio"><source src=
 </div>`;
 }
 
-// ─── User Statistics ───
-
 function renderUserStats(data: TranscriptData): string {
-  const stats = new Map<string, { user: { username: string; globalName?: string | null; avatar?: string | null; id: string; discriminator?: string }; count: number; firstMsg: number; lastMsg: number; }>();
-
+  const stats = new Map<string, { user: DiscordUser; count: number }>();
   for (const msg of data.messages) {
     const existing = stats.get(msg.author.id);
-    const ts = new Date(msg.timestamp).getTime();
-    if (existing) {
-      existing.count++;
-      if (ts < existing.firstMsg) existing.firstMsg = ts;
-      if (ts > existing.lastMsg) existing.lastMsg = ts;
-    } else {
-      stats.set(msg.author.id, {
-        user: msg.author,
-        count: 1,
-        firstMsg: ts,
-        lastMsg: ts,
-      });
-    }
+    if (existing) existing.count++;
+    else stats.set(msg.author.id, { user: msg.author, count: 1 });
   }
 
   const sorted = [...stats.values()].sort((a, b) => b.count - a.count);
@@ -1329,8 +1256,6 @@ ${rows.join("\n")}
 </div>`;
 }
 
-// ─── Helpers ───
-
 function getUserColor(
   userRoleIds?: string[],
   roles?: Record<string, DiscordRole>,
@@ -1339,7 +1264,7 @@ function getUserColor(
   let highestRole: DiscordRole | undefined;
   for (const roleId of userRoleIds) {
     const role = roles[roleId];
-    if (role && role.color && role.color !== 0) {
+    if (role?.color) {
       if (!highestRole || (role.position ?? 0) > (highestRole.position ?? 0)) {
         highestRole = role;
       }
@@ -1426,11 +1351,12 @@ function groupMessages(messages: DiscordMessage[]): DiscordMessage[][] {
       new Date(msg.timestamp).getTime() - new Date(prev.timestamp).getTime() < 7 * 60 * 1000;
     const isRegular =
       (msg.type === 0 || msg.type === 19) && (prev.type === 0 || prev.type === 19);
-    const noReply = !msg.referencedMessage && !msg.messageReference;
+    // Replies and command responses open a new group so their header line is shown
+    const standalone = !!(msg.referencedMessage || msg.messageReference || msg.interaction);
 
     const sameDay = isSameDay(prev.timestamp, msg.timestamp);
 
-    if (sameAuthor && withinTimeout && isRegular && noReply && sameDay) {
+    if (sameAuthor && withinTimeout && isRegular && !standalone && sameDay) {
       current.push(msg);
     } else {
       groups.push(current);

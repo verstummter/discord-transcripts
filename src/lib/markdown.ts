@@ -1,12 +1,6 @@
 import sanitizeHtml from "sanitize-html";
 import type { DiscordChannel, DiscordRole } from "../types/discord.js";
 
-/**
- * Parses Discord markdown content into safe HTML.
- * Handles bold, italic, underline, strikethrough, code, spoilers,
- * block quotes, headers, lists, and mentions.
- */
-
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
     "strong", "em", "u", "s", "code", "pre", "br", "span",
@@ -40,8 +34,6 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     img: ["https", "http", "data"],
   },
 };
-
-// ─── Date formatting context ───
 
 const DEFAULT_LOCALE = "en-US";
 let _locale = DEFAULT_LOCALE;
@@ -95,8 +87,6 @@ export function hourOfDay(date: Date): number {
   return Number.isFinite(hour) ? hour % 24 : 0;
 }
 
-// ─── Lists ───
-
 /**
  * Turn runs of list lines (`- item`, `* item`, `1. item`) into nested <ul>/<ol>.
  * Two spaces of indentation open a nested level, as in Discord.
@@ -139,7 +129,6 @@ function renderLists(html: string): string {
   return out.join("\n");
 }
 
-/** Escape HTML special characters */
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -148,8 +137,6 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
-
-// ─── Lightweight syntax highlighter (zero dependencies) ───
 
 type TokenRule = [cls: string, pattern: RegExp];
 
@@ -170,7 +157,6 @@ function defLang(names: string[], rules: TokenRule[]) {
   for (const n of names) LANG_RULES[n] = { pattern, classes };
 }
 
-// JavaScript / TypeScript
 defLang(["js", "javascript", "ts", "typescript", "jsx", "tsx"], [
   ["hljs-comment", /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
   COMMON_STRING,
@@ -182,7 +168,6 @@ defLang(["js", "javascript", "ts", "typescript", "jsx", "tsx"], [
   ["hljs-property", /(?<=\.)\b[a-zA-Z_$][\w$]*\b/],
 ]);
 
-// Python
 defLang(["python", "py"], [
   ["hljs-comment", /#[^\n]*/],
   ["hljs-string", /(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|f"(?:\\[\s\S]|[^"\\])*"|f'(?:\\[\s\S]|[^'\\])*')/],
@@ -194,7 +179,6 @@ defLang(["python", "py"], [
   ["hljs-function", /\b[a-zA-Z_]\w*(?=\s*\()/],
 ]);
 
-// CSS / SCSS
 defLang(["css", "scss", "less"], [
   ["hljs-comment", /\/\*[\s\S]*?\*\//],
   COMMON_STRING_NO_TEMPLATE,
@@ -205,7 +189,6 @@ defLang(["css", "scss", "less"], [
   ["hljs-built_in", /\b(?:rgb|rgba|hsl|hsla|calc|var|clamp|min|max|env|url)\b/],
 ]);
 
-// HTML / XML
 defLang(["html", "xml", "svg", "htm"], [
   ["hljs-comment", /&lt;!--[\s\S]*?--&gt;/],
   COMMON_STRING_NO_TEMPLATE,
@@ -213,17 +196,14 @@ defLang(["html", "xml", "svg", "htm"], [
   ["hljs-attr", /\b[\w-]+(?=\s*=)/],
 ]);
 
-// JSON
 defLang(["json", "jsonc"], [
   ["hljs-comment", /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
   ["hljs-attr", /"(?:\\[\s\S]|[^"\\])*"(?=\s*:)/],
   ["hljs-string", /"(?:\\[\s\S]|[^"\\])*"/],
   COMMON_BOOL,
-  ["hljs-literal", /\bnull\b/],
   COMMON_NUMBER,
 ]);
 
-// Bash / Shell
 defLang(["bash", "sh", "shell", "zsh", "fish"], [
   ["hljs-comment", /#[^\n]*/],
   COMMON_STRING,
@@ -233,7 +213,6 @@ defLang(["bash", "sh", "shell", "zsh", "fish"], [
   COMMON_NUMBER,
 ]);
 
-// Rust
 defLang(["rust", "rs"], [
   ["hljs-comment", /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
   COMMON_STRING_NO_TEMPLATE,
@@ -245,7 +224,6 @@ defLang(["rust", "rs"], [
   ["hljs-macro", /\b\w+!/],
 ]);
 
-// Go
 defLang(["go", "golang"], [
   ["hljs-comment", /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
   COMMON_STRING_NO_TEMPLATE,
@@ -256,7 +234,6 @@ defLang(["go", "golang"], [
   ["hljs-function", /\b[a-zA-Z_]\w*(?=\s*\()/],
 ]);
 
-// Java / C# / Kotlin
 defLang(["java", "csharp", "cs", "kotlin", "kt"], [
   ["hljs-comment", /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
   COMMON_STRING_NO_TEMPLATE,
@@ -267,7 +244,6 @@ defLang(["java", "csharp", "cs", "kotlin", "kt"], [
   ["hljs-function", /\b[a-zA-Z_]\w*(?=\s*[(<])/],
 ]);
 
-// C / C++
 defLang(["c", "cpp", "c++", "h", "hpp", "cc", "cxx"], [
   ["hljs-comment", /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
   ["hljs-meta", /#\s*\w+[^\n]*/],
@@ -279,7 +255,6 @@ defLang(["c", "cpp", "c++", "h", "hpp", "cc", "cxx"], [
   ["hljs-function", /\b[a-zA-Z_]\w*(?=\s*\()/],
 ]);
 
-// SQL
 defLang(["sql", "mysql", "postgresql", "sqlite", "plsql"], [
   ["hljs-comment", /--[^\n]*|\/\*[\s\S]*?\*\//],
   COMMON_STRING_NO_TEMPLATE,
@@ -287,7 +262,6 @@ defLang(["sql", "mysql", "postgresql", "sqlite", "plsql"], [
   COMMON_NUMBER,
 ]);
 
-// YAML / TOML
 defLang(["yaml", "yml", "toml"], [
   ["hljs-comment", /#[^\n]*/],
   COMMON_STRING_NO_TEMPLATE,
@@ -296,7 +270,6 @@ defLang(["yaml", "yml", "toml"], [
   COMMON_NUMBER,
 ]);
 
-// Markdown
 defLang(["md", "markdown"], [
   ["hljs-section", /^#{1,6}\s+.+$/m],
   ["hljs-strong", /\*\*[^*]+\*\*/],
@@ -306,7 +279,6 @@ defLang(["md", "markdown"], [
   ["hljs-bullet", /^[\s]*[*+-]\s/m],
 ]);
 
-// Diff
 defLang(["diff", "patch"], [
   ["hljs-addition", /^\+[^\n]*/m],
   ["hljs-deletion", /^-[^\n]*/m],
@@ -314,7 +286,6 @@ defLang(["diff", "patch"], [
   ["hljs-comment", /^(?:---|[+]{3})[^\n]*/m],
 ]);
 
-// Ruby
 defLang(["ruby", "rb"], [
   ["hljs-comment", /#[^\n]*/],
   COMMON_STRING,
@@ -326,7 +297,6 @@ defLang(["ruby", "rb"], [
   COMMON_NUMBER,
 ]);
 
-// PHP
 defLang(["php"], [
   ["hljs-comment", /\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\//],
   COMMON_STRING,
@@ -343,7 +313,6 @@ function highlightCode(code: string, lang: string): string {
   if (!rules) return code;
 
   const { pattern, classes } = rules;
-  // Reset lastIndex for global regex
   pattern.lastIndex = 0;
 
   const parts: string[] = [];
@@ -354,7 +323,6 @@ function highlightCode(code: string, lang: string): string {
     // Avoid infinite loops on zero-length matches
     if (match[0].length === 0) { pattern.lastIndex++; continue; }
 
-    // Push text before match
     if (match.index > lastIndex) {
       parts.push(code.slice(lastIndex, match.index));
     }
@@ -376,7 +344,10 @@ function highlightCode(code: string, lang: string): string {
   return parts.join("");
 }
 
-/** Parse Discord markdown to HTML */
+/**
+ * Render Discord markdown as sanitized HTML: formatting, code blocks, quotes,
+ * headers, lists, links, mentions, custom emoji and timestamps.
+ */
 export function parseDiscordMarkdown(
   content: string,
   roles?: Record<string, DiscordRole>,
@@ -389,7 +360,8 @@ export function parseDiscordMarkdown(
   // Private-use characters delimit protected tokens below; never accept them from input
   let html = escapeHtml(content.replace(/[\uE000\uE001]/g, ""));
 
-  // Tokenize code blocks, inline code and links to protect them from markdown processing
+  // Code, links and escaped characters are swapped for placeholder tokens so later
+  // markdown passes cannot touch them; the tokens are restored at the end
   const codeTokens: string[] = [];
   const protect = (fragment: string): string => {
     const i = codeTokens.length;
@@ -406,19 +378,13 @@ export function parseDiscordMarkdown(
       const cleanCode = !langLine && code.startsWith("\n") ? code.slice(1) : code;
       const highlighted = lang ? highlightCode(cleanCode, lang) : cleanCode;
       const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : "";
-      const i = codeTokens.length;
-      codeTokens.push(`<pre class="discord-code-block"><code${langClass}>${highlighted}</code></pre>`);
-      return `\uE000${i}\uE001`;
+      return protect(`<pre class="discord-code-block"><code${langClass}>${highlighted}</code></pre>`);
     },
   );
 
   html = html.replace(
     /`([^`\n]+)`/g,
-    (_match, code: string) => {
-      const i = codeTokens.length;
-      codeTokens.push(`<code class="discord-inline-code">${code}</code>`);
-      return `\uE000${i}\uE001`;
-    },
+    (_match, code: string) => protect(`<code class="discord-inline-code">${code}</code>`),
   );
 
   // Backslash escapes: \* \_ \~ \| \# \> \[ etc. render the character literally
@@ -468,7 +434,7 @@ export function parseDiscordMarkdown(
   html = html.replace(/^## (.+)$/gm, '<h2 class="discord-header">$1</h2>');
   html = html.replace(/^# (.+)$/gm, '<h1 class="discord-header">$1</h1>');
 
-  // Block quotes (> or >>>) 
+  // Block quotes (> or >>>)
   html = html.replace(
     /^&gt;&gt;&gt; ([\s\S]+)$/gm,
     '<blockquote class="discord-blockquote">$1</blockquote>',
@@ -509,34 +475,32 @@ export function parseDiscordMarkdown(
     '<span class="discord-spoiler" data-spoiler="true">$1</span>',
   );
 
+  const mention = (type: string, id: string, label: string, cls = "discord-mention", style = "") =>
+    `<span class="${cls}" data-mention-type="${type}" data-mention-id="${escapeHtml(id)}"${style}>${escapeHtml(label)}</span>`;
+
   // User mentions <@userId> or <@!userId>
   html = html.replace(/&lt;@!?(\d+)&gt;/g, (_match, userId: string) => {
-    const user = mentions?.find((m) => m.id === userId);
-    const name = user?.username ?? "Unknown User";
-    return `<span class="discord-mention" data-mention-type="user" data-mention-id="${escapeHtml(userId)}">@${escapeHtml(name)}</span>`;
+    const name = mentions?.find((m) => m.id === userId)?.username ?? "Unknown User";
+    return mention("user", userId, `@${name}`);
   });
 
   // Role mentions <@&roleId>
   html = html.replace(/&lt;@&amp;(\d+)&gt;/g, (_match, roleId: string) => {
     const role = roles?.[roleId];
-    const name = role?.name ?? "Unknown Role";
     let style = "";
     if (role?.color) {
-      const hex = role.color.toString(16).padStart(6, "0");
       const r = (role.color >> 16) & 0xFF;
       const g = (role.color >> 8) & 0xFF;
       const b = role.color & 0xFF;
-      style = ` style="color:#${hex};background-color:rgba(${r},${g},${b},0.1)"`;
+      style = ` style="color:${colorIntToHex(role.color)};background-color:rgba(${r},${g},${b},0.1)"`;
     }
-    return `<span class="discord-mention discord-role-mention" data-mention-type="role" data-mention-id="${escapeHtml(roleId)}"${style}>@${escapeHtml(name)}</span>`;
+    return mention("role", roleId, `@${role?.name ?? "Unknown Role"}`, "discord-mention discord-role-mention", style);
   });
 
   // Channel mentions <#channelId>
-  html = html.replace(/&lt;#(\d+)&gt;/g, (_match, channelId: string) => {
-    const channel = channels?.[channelId];
-    const name = channel?.name ?? "unknown-channel";
-    return `<span class="discord-mention" data-mention-type="channel" data-mention-id="${escapeHtml(channelId)}">#${escapeHtml(name)}</span>`;
-  });
+  html = html.replace(/&lt;#(\d+)&gt;/g, (_match, channelId: string) =>
+    mention("channel", channelId, `#${channels?.[channelId]?.name ?? "unknown-channel"}`),
+  );
 
   // Slash command mentions </name:id>, including subcommands </name sub:id>
   html = html.replace(
@@ -554,8 +518,7 @@ export function parseDiscordMarkdown(
   html = html.replace(
     /&lt;(a?):(\w+):(\d+)&gt;/g,
     (_match, animated: string, name: string, id: string) => {
-      const ext = animated ? "gif" : "webp";
-      const url = `https://cdn.discordapp.com/emojis/${id}.${ext}?size=48&quality=lossless`;
+      const url = emojiUrl(id, !!animated);
       const resolved = mediaMap?.get(url) ?? url;
       return `<img src="${escapeHtml(resolved)}" alt=":${escapeHtml(name)}:" class="discord-custom-emoji" width="22" height="22" loading="lazy" />`;
     },
@@ -574,13 +537,9 @@ export function parseDiscordMarkdown(
   // A block element already ends its line, so the newline after it would add a blank line
   html = html.replace(/(<\/(?:blockquote|h[1-3]|ul|ol|small)>)\n/g, "$1");
 
-  // Line breaks
   html = html.replace(/\n/g, "<br />");
 
-  // Restore code tokens
-  if (codeTokens.length > 0) {
-    html = html.replace(/\uE000(\d+)\uE001/g, (_, i) => codeTokens[parseInt(i)]);
-  }
+  html = html.replace(/\uE000(\d+)\uE001/g, (_, i) => codeTokens[parseInt(i)]);
 
   return sanitizeHtml(html, SANITIZE_OPTIONS);
 }
@@ -654,8 +613,7 @@ function formatDiscordTimestamp(date: Date, format: string): string {
 
 /** Produce a human-readable relative time */
 function formatRelativeTime(date: Date): string {
-  const now = Date.now();
-  const diff = now - date.getTime();
+  const diff = Date.now() - date.getTime();
   const absDiff = Math.abs(diff);
   const isPast = diff > 0;
 
@@ -705,7 +663,18 @@ export function formatMessageTimestamp(
   }
 }
 
-/** Get a Discord CDN avatar URL for a user */
+/** Discord CDN URL for a custom emoji. The media resolver and the renderer must build identical URLs. */
+export function emojiUrl(id: string, animated = false): string {
+  return `https://cdn.discordapp.com/emojis/${id}.${animated ? "gif" : "webp"}?size=48&quality=lossless`;
+}
+
+/** Guild icon URL; `icon` is either a CDN hash or a full URL */
+export function guildIconUrl(guildId: string, icon: string): string {
+  if (icon.startsWith("https://") || icon.startsWith("http://")) return icon;
+  return `https://cdn.discordapp.com/icons/${guildId}/${icon}.webp?size=64`;
+}
+
+/** Discord CDN avatar URL, or the default avatar when the user has none */
 export function getAvatarUrl(userId: string, avatarHash?: string | null, discriminator?: string): string {
   if (avatarHash) {
     if (avatarHash.startsWith("https://") || avatarHash.startsWith("http://")) return avatarHash;
@@ -730,7 +699,6 @@ export function colorIntToHex(color: number): string {
   return `#${color.toString(16).padStart(6, "0")}`;
 }
 
-/** Get size label for a file size in bytes */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -738,17 +706,14 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
-/** Check if a file is an image by content type */
 export function isImageAttachment(contentType?: string | null): boolean {
   return !!contentType?.startsWith("image/");
 }
 
-/** Check if a file is a video by content type */
 export function isVideoAttachment(contentType?: string | null): boolean {
   return !!contentType?.startsWith("video/");
 }
 
-/** Check if a file is audio by content type */
 export function isAudioAttachment(contentType?: string | null): boolean {
   return !!contentType?.startsWith("audio/");
 }

@@ -4,7 +4,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 
 const config: Config = {
   title: 'discord-transcripts',
-  tagline: 'Generate Discord chat transcripts with ease.',
+  tagline: 'Turn a Discord channel into a single HTML file.',
   favicon: 'img/logo.svg',
 
   future: {

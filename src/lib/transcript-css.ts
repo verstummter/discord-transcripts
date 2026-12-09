@@ -281,6 +281,7 @@ export const TRANSCRIPT_CSS = `
   margin: 24px 0 8px;
   padding: 0 14px;
   user-select: none;
+  scroll-margin-top: 64px;
 }
 
 .discord-date-separator-line {
@@ -311,8 +312,6 @@ export const TRANSCRIPT_CSS = `
   transition: background-color 0.05s ease;
   scroll-margin-top: 72px;
 }
-
-.discord-date-separator { scroll-margin-top: 64px; }
 
 .discord-message:target { animation: dc-target-flash 2.4s ease-out; }
 
@@ -613,7 +612,7 @@ export const TRANSCRIPT_CSS = `
   padding: 0;
 }
 
-/* ─── Syntax highlighting (dark theme) ─── */
+/* Syntax highlighting (dark theme) */
 .discord-dark .hljs-keyword { color: #f47fff; }
 .discord-dark .hljs-built_in { color: #e2c17b; }
 .discord-dark .hljs-string { color: #a8d4a2; }
@@ -639,7 +638,7 @@ export const TRANSCRIPT_CSS = `
 .discord-dark .hljs-addition { color: #a8d4a2; background: rgba(46, 160, 67, 0.15); }
 .discord-dark .hljs-deletion { color: #e06c75; background: rgba(248, 81, 73, 0.15); }
 
-/* ─── Syntax highlighting (light theme) ─── */
+/* Syntax highlighting (light theme) */
 .discord-light .hljs-keyword { color: #a626a4; }
 .discord-light .hljs-built_in { color: #c18401; }
 .discord-light .hljs-string { color: #50a14f; }
@@ -812,6 +811,7 @@ ol.discord-list > .discord-list-item,
 }
 
 .discord-embed {
+  position: relative;
   background: var(--dc-bg-embed);
   border: 1px solid var(--dc-bg-embed-border);
   border-left: 4px solid var(--dc-border-subtle);
@@ -1449,10 +1449,11 @@ ol.discord-list > .discord-list-item,
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--dc-bg-accent);
+  background: var(--dc-bg-secondary);
+  border: 1px solid var(--dc-border-subtle);
   border-radius: 8px;
   color: var(--dc-text-muted);
-  font-size: 0.875rem;
+  font-size: 13px;
 }
 
 .discord-thread-indicator {
@@ -1632,7 +1633,7 @@ ol.discord-list > .discord-list-item,
   .discord-spoiler { color: var(--dc-text-normal); background: var(--dc-bg-spoiler-hover); }
 }
 
-/* ─── Polls ─── */
+/* Polls */
 
 .discord-poll {
   background: var(--dc-bg-secondary);
@@ -1708,7 +1709,7 @@ ol.discord-list > .discord-list-item,
   border-top: 1px solid var(--dc-border-subtle);
 }
 
-/* ─── Interaction Context (Slash Commands) ─── */
+/* Interaction Context (Slash Commands) */
 
 .discord-interaction-context {
   display: flex;
@@ -1732,7 +1733,7 @@ ol.discord-list > .discord-list-item,
 .discord-interaction-command svg { opacity: 0.7; }
 .discord-compact .discord-interaction-context { padding-left: 60px; margin-left: -60px; }
 
-/* ─── Voice Message ─── */
+/* Voice Message */
 
 .discord-voice-message {
   display: flex;
@@ -1786,14 +1787,14 @@ ol.discord-list > .discord-list-item,
   font-variant-numeric: tabular-nums;
 }
 
-/* ─── AutoMod ─── */
+/* AutoMod */
 
 .discord-automod-label {
   font-weight: 600;
   color: var(--dc-accent-primary);
 }
 
-/* ─── Search Bar ─── */
+/* Search Bar */
 
 .discord-search-bar {
   display: flex;
@@ -1871,7 +1872,7 @@ ol.discord-list > .discord-list-item,
   margin-bottom: 4px;
 }
 
-/* ─── Date Navigation ─── */
+/* Date Navigation */
 
 .discord-date-nav { position: relative; }
 .discord-date-nav-toggle {
@@ -1925,7 +1926,7 @@ ol.discord-list > .discord-list-item,
 }
 .discord-date-nav-item:hover { background: var(--dc-accent-primary); color: #fff; }
 
-/* ─── Theme Toggle ─── */
+/* Theme Toggle */
 
 .discord-theme-toggle {
   display: flex;
@@ -1947,7 +1948,7 @@ ol.discord-list > .discord-list-item,
 .discord-dark .discord-theme-icon-moon,
 .discord-light .discord-theme-icon-sun { display: none; }
 
-/* ─── User Statistics ─── */
+/* User Statistics */
 
 .discord-user-stats {
   margin: 24px 16px;
@@ -2091,7 +2092,7 @@ ol.discord-list > .discord-list-item,
   white-space: nowrap;
 }
 
-/* ─── Copy Button ─── */
+/* Copy Button */
 
 .discord-copy-btn {
   display: none;
@@ -2118,7 +2119,7 @@ ol.discord-list > .discord-list-item,
 .discord-message:hover > .discord-copy-btn { display: flex; }
 .discord-message-grouped > .discord-copy-btn { top: -14px; }
 
-/* ─── Collapsible Embeds ─── */
+/* Collapsible Embeds */
 
 .discord-embed-collapse {
   position: absolute;
@@ -2133,7 +2134,6 @@ ol.discord-list > .discord-list-item,
 }
 .discord-embed-collapse svg { width: 12px; height: 12px; }
 .discord-embed.collapsed .discord-embed-collapse svg { transform: rotate(-90deg); }
-.discord-embed { position: relative; }
 .discord-embed:hover .discord-embed-collapse { opacity: 1; }
 .discord-embed.collapsed .discord-embed-description,
 .discord-embed.collapsed .discord-embed-fields,
@@ -2142,7 +2142,7 @@ ol.discord-list > .discord-list-item,
 .discord-embed.collapsed .discord-embed-video,
 .discord-embed.collapsed .discord-embed-footer { display: none; }
 
-/* ─── Image Lightbox ─── */
+/* Image Lightbox */
 
 .discord-lightbox {
   display: none;
@@ -2178,7 +2178,7 @@ ol.discord-list > .discord-list-item,
   text-decoration: underline;
 }
 
-/* ─── Pagination ─── */
+/* Pagination */
 
 .discord-pagination {
   display: flex;
@@ -2206,7 +2206,7 @@ ol.discord-list > .discord-list-item,
   font-variant-numeric: tabular-nums;
 }
 
-/* ─── Thread Expansion ─── */
+/* Thread Expansion */
 
 .discord-thread-expand { margin-top: 4px; }
 .discord-thread-expand-toggle {
@@ -2234,19 +2234,4 @@ ol.discord-list > .discord-list-item,
   margin-top: 4px;
 }
 .discord-thread-expand.expanded .discord-thread-expand-content { display: block; }
-
-/* ─── Sticker improvements ─── */
-
-.discord-sticker-placeholder {
-  width: 160px;
-  height: 160px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--dc-bg-secondary);
-  border: 1px solid var(--dc-border-subtle);
-  border-radius: 8px;
-  color: var(--dc-text-muted);
-  font-size: 13px;
-}
 `;

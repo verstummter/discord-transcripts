@@ -1,5 +1,3 @@
-// ─── Core Discord Data Structures ───
-
 export interface DiscordUser {
   id: string;
   username: string;
@@ -43,8 +41,6 @@ export interface DiscordGuild {
   name: string;
   icon?: string | null;
 }
-
-// ─── Message Types ───
 
 export enum DiscordMessageType {
   Default = 0,
@@ -183,8 +179,6 @@ export interface DiscordSticker {
   url?: string;
 }
 
-// ─── Polls ───
-
 export interface DiscordPollMedia {
   text?: string;
   emoji?: DiscordEmoji;
@@ -200,24 +194,19 @@ export interface DiscordPollAnswer {
 export interface DiscordPoll {
   question: DiscordPollMedia;
   answers: DiscordPollAnswer[];
-  /** Whether users can select multiple answers */
   allowMultiselect?: boolean;
-  /** ISO timestamp when the poll expires */
+  /** ISO timestamp */
   expiry?: string;
-  /** Whether the poll has been finalized */
+  /** Whether Discord has finalized the vote counts */
   isFinalized?: boolean;
 }
 
-// ─── Interaction Context ───
-
 export interface DiscordInteraction {
-  /** The slash command or context menu name */
+  /** The slash command or context menu command name; empty when Discord did not send it */
   name: string;
-  /** The user who triggered the interaction */
+  /** The user who ran the command */
   user: DiscordUser;
 }
-
-// ─── Voice Message ───
 
 export interface DiscordVoiceMessage {
   /** Duration in seconds */
@@ -254,11 +243,9 @@ export interface DiscordMessage {
   thread?: DiscordThread | null;
   components?: DiscordComponent[];
   stickers?: DiscordSticker[];
-  /** Poll data (if message contains a poll) */
   poll?: DiscordPoll;
-  /** Interaction context for slash commands / context menus */
+  /** Set for slash command and context menu replies */
   interaction?: DiscordInteraction;
-  /** Voice message metadata */
   voiceMessage?: DiscordVoiceMessage;
   /** Forwarded message content (Discord's `message_snapshots`) */
   messageSnapshots?: DiscordMessageSnapshot[];
@@ -281,7 +268,6 @@ export interface DiscordComponent {
   url?: string;
   disabled?: boolean;
   components?: DiscordComponent[];
-  // V2 Components
   /** Text content for TextDisplay (type 10) and Label (type 18) */
   content?: string;
   /** Accent color for Container (type 17) */
@@ -296,11 +282,11 @@ export interface DiscordComponent {
   file?: DiscordComponentFile;
   /** Spacing size for Separator (type 14): 1 = small, 2 = large */
   spacing?: number;
-  /** Whether Separator shows a divider line */
+  /** Whether Separator (type 14) shows a divider line */
   divider?: boolean;
   /** Media reference for Thumbnail (type 11) */
   media?: { url: string };
-  /** Description for Thumbnail (type 11) */
+  /** Alt text for Thumbnail (type 11) */
   description?: string;
 }
 
@@ -322,40 +308,37 @@ export interface DiscordComponentFile {
   contentType?: string;
 }
 
-// ─── Transcript Configuration ───
-
 export interface TranscriptOptions {
-  /** Light or dark theme */
+  /** Default: "dark" */
   theme?: "light" | "dark";
-  /** Whether to include message reactions */
+  /** Default: true */
   showReactions?: boolean;
-  /** Whether to show user avatars */
+  /** Default: true */
   showAvatars?: boolean;
-  /** Whether to show timestamps */
+  /** Default: true */
   showTimestamps?: boolean;
-  /** Whether to show role colors on usernames */
+  /** Color usernames by the author's highest colored role. Default: true */
   showRoleColors?: boolean;
-  /** Whether to render embeds */
+  /** Default: true */
   showEmbeds?: boolean;
-  /** Whether to render attachments */
+  /** Default: true */
   showAttachments?: boolean;
-  /** Whether to render thread messages inline */
+  /** Show the thread indicator under messages that started a thread. Default: true */
   showThreads?: boolean;
-  /** Whether to show the channel header */
+  /** Show the guild/channel header. Default: true */
   showHeader?: boolean;
-  /** Custom CSS to inject */
+  /** CSS appended after the built-in styles */
   customCss?: string;
-  /** Custom favicon URL */
   faviconUrl?: string;
-  /** Date format string */
+  /** Default: "absolute" */
   dateFormat?: "relative" | "absolute" | "both";
-  /** Maximum image width in pixels */
+  /** Maximum image width in pixels. Default: 400 */
   maxImageWidth?: number;
-  /** Custom font family */
+  /** CSS font-family value for the page body */
   fontFamily?: string;
-  /** Compact mode (less spacing) */
+  /** Tighter message spacing. Default: false */
   compact?: boolean;
-  /** Page title override */
+  /** Default: "<guild name> - #<channel name>" */
   pageTitle?: string;
   /** Locale used for dates, times and numbers (BCP 47 tag, default: "en-US") */
   locale?: string;
@@ -363,25 +346,25 @@ export interface TranscriptOptions {
   timeZone?: string;
   /** Show a light/dark theme toggle button in the top bar */
   enableThemeToggle?: boolean;
-  /** Enable message search bar */
+  /** Add a message search bar */
   enableSearch?: boolean;
-  /** Enable jump-to-date navigation sidebar */
+  /** Add a jump-to-date navigation sidebar */
   enableDateNav?: boolean;
-  /** Show user statistics footer (message counts, etc.) */
+  /** Add a footer with per-user message counts */
   showUserStats?: boolean;
-  /** Show copy-message button on hover */
+  /** Show a copy-message button on hover */
   enableCopyButton?: boolean;
-  /** Enable collapsible embeds (click to collapse/expand) */
+  /** Let embeds be collapsed and expanded by clicking */
   collapsibleEmbeds?: boolean;
-  /** Enable image lightbox (click to view full-size) */
+  /** Open images full-size in a lightbox on click */
   enableLightbox?: boolean;
-  /** Include raw JSON data in output */
+  /** Embed the raw transcript data as JSON in the output */
   includeJson?: boolean;
-  /** Messages per page (enables pagination when set) */
+  /** Messages per page; pagination is enabled only when set */
   messagesPerPage?: number;
-  /** Custom component renderers (keyed by component type number) */
+  /** Custom component renderers keyed by component type number, returning HTML */
   customRenderers?: Record<number, (component: DiscordComponent) => string>;
-  /** Expand thread messages inline */
+  /** Render `thread.messages` inline under the thread indicator (requires showThreads) */
   expandThreads?: boolean;
   /** Download and embed all media as base64 data URIs for offline/permanent transcripts */
   embedMedia?: boolean;
@@ -399,7 +382,7 @@ export interface TranscriptData {
   channels?: Record<string, DiscordChannel>;
   /** Map of user IDs to role IDs for role color display */
   memberRoles?: Record<string, string[]>;
-  /** Generation timestamp */
+  /** ISO timestamp */
   generatedAt?: string;
   /** Total messages in channel (may differ from messages.length if filtered) */
   totalMessages?: number;

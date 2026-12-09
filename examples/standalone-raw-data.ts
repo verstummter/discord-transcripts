@@ -14,8 +14,6 @@ import {
   type TranscriptOptions,
 } from "@getoeteter/discord-transcripts";
 
-// ─── Build transcript data ───
-
 const data: TranscriptData = {
   guild: {
     id: "123456789",
@@ -44,7 +42,7 @@ const data: TranscriptData = {
     "300": ["333"],        // Charlie → Member
   },
   messages: [
-    // ─── Regular message ───
+    // Regular message
     {
       id: "1",
       type: DiscordMessageType.Default,
@@ -52,7 +50,7 @@ const data: TranscriptData = {
       author: { id: "100", username: "Alice", avatar: null, bot: false },
       timestamp: new Date(Date.now() - 3600000 * 3).toISOString(),
     },
-    // ─── Reply ───
+    // Reply
     {
       id: "2",
       type: DiscordMessageType.Reply,
@@ -68,12 +66,12 @@ const data: TranscriptData = {
         timestamp: new Date(Date.now() - 3600000 * 3).toISOString(),
       },
     },
-    // ─── Markdown formatting ───
+    // Markdown formatting
     {
       id: "3",
       type: DiscordMessageType.Default,
       content: [
-        "Here\'s some **bold**, *italic*, __underline__, ~~strikethrough~~, and ||spoiler|| text.",
+        "Here's some **bold**, *italic*, __underline__, ~~strikethrough~~, and ||spoiler|| text.",
         "",
         "A code snippet: `console.log('hello')`",
         "",
@@ -92,7 +90,7 @@ const data: TranscriptData = {
       author: { id: "300", username: "Charlie", avatar: null, bot: false },
       timestamp: new Date(Date.now() - 3600000 * 2).toISOString(),
     },
-    // ─── Mentions ───
+    // Mentions
     {
       id: "4",
       type: DiscordMessageType.Default,
@@ -104,7 +102,7 @@ const data: TranscriptData = {
         { id: "200", username: "Bob" },
       ],
     },
-    // ─── Message with embed ───
+    // Embed
     {
       id: "5",
       type: DiscordMessageType.Default,
@@ -128,11 +126,11 @@ const data: TranscriptData = {
         },
       ],
     },
-    // ─── Message with attachment ───
+    // Attachment
     {
       id: "6",
       type: DiscordMessageType.Default,
-      content: "Here\'s a screenshot:",
+      content: "Here's a screenshot:",
       author: { id: "200", username: "Bob", avatar: null },
       timestamp: new Date(Date.now() - 1800000).toISOString(),
       attachments: [
@@ -147,7 +145,7 @@ const data: TranscriptData = {
         },
       ],
     },
-    // ─── Message with reactions ───
+    // Reactions
     {
       id: "7",
       type: DiscordMessageType.Default,
@@ -160,7 +158,7 @@ const data: TranscriptData = {
         { emoji: { name: "❤️", id: null }, count: 2 },
       ],
     },
-    // ─── Bot message with components (V1 buttons) ───
+    // Bot message with components (V1 buttons)
     {
       id: "8",
       type: DiscordMessageType.Default,
@@ -179,7 +177,7 @@ const data: TranscriptData = {
         },
       ],
     },
-    // ─── Pinned message ───
+    // Pinned message
     {
       id: "9",
       type: DiscordMessageType.ChannelPinnedMessage,
@@ -188,7 +186,7 @@ const data: TranscriptData = {
       timestamp: new Date(Date.now() - 300000).toISOString(),
       pinned: true,
     },
-    // ─── Edited message ───
+    // Edited message
     {
       id: "10",
       type: DiscordMessageType.Default,
@@ -199,8 +197,6 @@ const data: TranscriptData = {
     },
   ],
 };
-
-// ─── Generate transcript ───
 
 const options: TranscriptOptions = {
   theme: "dark",

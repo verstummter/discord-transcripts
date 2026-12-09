@@ -9,6 +9,7 @@ interface FakeOptions {
   reference?: { messageId: string; channelId?: string; guildId?: string };
   snapshots?: any[];
   author?: any;
+  extra?: Record<string, unknown>;
 }
 
 /** The smallest object that satisfies what the adapter reads from a discord.js Message */
@@ -35,7 +36,14 @@ function fakeMessage(n: number, channel: any, content: string, opts: FakeOptions
     flags: { bitfield: 0 },
     messageSnapshots: new Collection((opts.snapshots ?? []).map((s, i) => [String(i), s])),
     channel,
+    ...opts.extra,
   };
+}
+
+/** Read the transcript data back out of a render made with `includeJson` */
+function embeddedData(html: string): any {
+  const json = html.match(/<script type="application\/json" id="discord-transcript-json">(.*?)<\/script>/s)![1];
+  return JSON.parse(json);
 }
 
 /** A fake guild channel whose messages.fetch pages like the Discord API (newest first) */
@@ -164,5 +172,43 @@ describe("createTranscript", () => {
     const result = await createTranscript(channel, { filename: "custom.html", theme: "light", resolveRoles: false });
     expect(result.filename).toBe("custom.html");
     expect(result.html).toContain("discord-transcript discord-light");
+  });
+
+  test("polls use the discord.js Poll shape: answer ids and expiry", async () => {
+    const { channel, add } = fakeChannel();
+    const expiresAt = new Date(Date.UTC(2026, 2, 20, 9));
+    add(1, "", {
+      extra: {
+        poll: {
+          question: { text: "Snack?" },
+          answers: new Collection([
+            [1, { id: 1, text: "Popcorn", emoji: null, voteCount: 7 }],
+            [2, { id: 2, text: "Chips", emoji: { id: id(60), name: "chip", animated: true }, voteCount: 5 }],
+          ]),
+          allowMultiselect: false,
+          expiresAt,
+          resultsFinalized: true,
+        },
+      },
+    });
+    const poll = embeddedData((await createTranscript(channel, { includeJson: true })).html).messages[0].poll;
+    expect(poll.answers.map((a: any) => a.answerId)).toEqual([1, 2]);
+    expect(poll.answers[1].pollMedia.emoji).toEqual({ id: id(60), name: "chip", animated: true });
+    expect(poll.expiry).toBe(expiresAt.toISOString());
+    expect(poll.isFinalized).toBe(true);
+  });
+
+  test("interaction metadata without a command name renders as a generic command", async () => {
+    const { channel, add } = fakeChannel();
+    const bob = { id: id(9002), username: "bob", globalName: "Bob", avatar: null, bot: false, discriminator: "0" };
+    add(1, "slash reply", { extra: { interaction: { commandName: "ping", user: bob } } });
+    add(2, "metadata only", { extra: { interactionMetadata: { id: id(70), type: 2, user: bob } } });
+    const result = await createTranscript(channel, { includeJson: true });
+    const [legacy, metadata] = embeddedData(result.html).messages;
+    expect(legacy.interaction.name).toBe("ping");
+    expect(metadata.interaction.name).toBe("");
+    expect(result.html).toContain("ping</span>");
+    expect(result.html).toContain("used a command");
+    expect(result.html).not.toContain("unknown");
   });
 });

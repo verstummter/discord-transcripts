@@ -13,6 +13,7 @@ import type {
   DiscordRole,
   DiscordChannel,
   DiscordPoll,
+  DiscordEmoji,
   DiscordInteraction,
   DiscordAttachment,
   DiscordEmbed,
@@ -72,10 +73,8 @@ export async function createTranscript(
 
   const clampedLimit = Math.min(Math.max(1, limit), 5000);
 
-  // Fetch messages
   const messages = await fetchMessages(channel, clampedLimit, before, after);
 
-  // Build context maps from the guild
   const guild = channel.guild;
   const rolesMap = buildRolesMap(guild);
   const channelsMap = buildChannelsMap(guild);
@@ -83,7 +82,6 @@ export async function createTranscript(
     ? await buildMemberRolesMap(guild, messages)
     : {};
 
-  // Assemble transcript data
   const data: TranscriptData = {
     guild: {
       id: guild.id,
@@ -105,7 +103,6 @@ export async function createTranscript(
     totalMessages: messages.length,
   };
 
-  // Resolve media URLs to data URIs when embedMedia is enabled
   if (embedMedia) {
     transcriptOptions._resolvedMedia = await resolveMediaUrls(data);
   }
@@ -124,50 +121,32 @@ export async function createTranscript(
   };
 }
 
-// ─── Message Fetching ───
-
 async function fetchMessages(
   channel: GuildTextBasedChannel,
   limit: number,
   before?: string,
   after?: string,
 ): Promise<Message[]> {
+  const forward = Boolean(after);
   const messages: Message[] = [];
-  let lastId: string | undefined = before;
+  let cursor: string | undefined = forward ? after : before;
 
-  if (after) {
-    // Fetch forward from a specific message
-    let firstId: string | undefined = after;
-    while (messages.length < limit) {
-      const batch: Collection<string, Message> = await channel.messages.fetch({
-        limit: Math.min(100, limit - messages.length),
-        ...(firstId ? { after: firstId } : {}),
-      });
-      if (batch.size === 0) break;
-      const sorted: Message[] = [...batch.values()].sort(
-        (a, b) => a.createdTimestamp - b.createdTimestamp,
-      );
-      messages.push(...sorted);
-      firstId = sorted[sorted.length - 1]?.id;
-    }
-    return messages;
-  }
-
-  // Fetch backward (default)
   while (messages.length < limit) {
-    const batch = await channel.messages.fetch({
+    const batch: Collection<string, Message> = await channel.messages.fetch({
       limit: Math.min(100, limit - messages.length),
-      ...(lastId ? { before: lastId } : {}),
+      ...(cursor ? (forward ? { after: cursor } : { before: cursor }) : {}),
     });
     if (batch.size === 0) break;
-    messages.push(...batch.values());
-    lastId = batch.last()?.id;
+    // Backward pages arrive newest first; forward pages are sorted oldest first
+    const page = forward
+      ? [...batch.values()].sort((a, b) => a.createdTimestamp - b.createdTimestamp)
+      : [...batch.values()];
+    messages.push(...page);
+    cursor = page[page.length - 1]?.id;
   }
 
-  return messages.reverse(); // Chronological order
+  return forward ? messages : messages.reverse();
 }
-
-// ─── Guild Context Builders ───
 
 function buildRolesMap(guild: Guild): Record<string, DiscordRole> {
   const map: Record<string, DiscordRole> = {};
@@ -212,8 +191,6 @@ async function buildMemberRolesMap(
 
   return map;
 }
-
-// ─── Message Transformer ───
 
 function transformMessage(msg: Message, includeReference = true): DiscordMessage {
   return {
@@ -337,17 +314,14 @@ function mapStickers(stickers: Message["stickers"]): DiscordSticker[] {
   }));
 }
 
-// ─── Forwarded Messages ───
-
 /** `messageSnapshots` exists from discord.js 14.16; older versions simply have none */
 function hasSnapshots(msg: Message): boolean {
-  return ((msg as any).messageSnapshots?.size ?? 0) > 0;
+  return (msg.messageSnapshots?.size ?? 0) > 0;
 }
 
 function transformSnapshots(msg: Message): DiscordMessageSnapshot[] | undefined {
   if (!hasSnapshots(msg)) return undefined;
-  const snapshots: any[] = [...(msg as any).messageSnapshots.values()];
-  return snapshots.map((snap) => ({
+  return [...msg.messageSnapshots.values()].map((snap) => ({
     content: snap.content ?? "",
     timestamp: snap.createdAt instanceof Date && !isNaN(snap.createdAt.getTime())
       ? snap.createdAt.toISOString()
@@ -429,8 +403,15 @@ function transformComponent(raw: any): DiscordComponent {
   return result;
 }
 
-// ─── Poll Transformer ───
+function toPollEmoji(emoji: any): DiscordEmoji | undefined {
+  if (!emoji) return undefined;
+  return { id: emoji.id, name: emoji.name ?? "", animated: emoji.animated ?? false };
+}
 
+/**
+ * `Message#poll` exists from discord.js 14.15. The fallbacks accept both the
+ * discord.js class shape and raw API-style objects.
+ */
 function transformPoll(msg: Message): DiscordPoll | undefined {
   const poll = (msg as any).poll;
   if (!poll) return undefined;
@@ -438,29 +419,31 @@ function transformPoll(msg: Message): DiscordPoll | undefined {
   return {
     question: {
       text: poll.question?.text,
-      emoji: poll.question?.emoji
-        ? { id: poll.question.emoji.id, name: poll.question.emoji.name ?? "", animated: poll.question.emoji.animated ?? false }
-        : undefined,
+      emoji: toPollEmoji(poll.question?.emoji),
     },
     answers: (poll.answers ?? []).map((a: any) => ({
-      answerId: a.answerId ?? a.answer_id ?? 0,
+      answerId: a.id ?? a.answerId ?? a.answer_id ?? 0,
       pollMedia: {
         text: a.pollMedia?.text ?? a.text,
-        emoji: a.pollMedia?.emoji ?? a.emoji
-          ? { id: (a.pollMedia?.emoji ?? a.emoji)?.id, name: (a.pollMedia?.emoji ?? a.emoji)?.name ?? "", animated: (a.pollMedia?.emoji ?? a.emoji)?.animated ?? false }
-          : undefined,
+        emoji: toPollEmoji(a.pollMedia?.emoji ?? a.emoji),
       },
       count: a.count ?? a.voteCount ?? 0,
     })),
     allowMultiselect: poll.allowMultiselect ?? poll.allow_multiselect ?? false,
-    expiry: poll.expiry ?? poll.expiresAt ?? undefined,
+    expiry: toIsoString(poll.expiresAt ?? poll.expiry),
     isFinalized: poll.resultsFinalized ?? poll.isFinalized ?? false,
   };
 }
 
-// ─── Interaction Transformer ───
+/** Accepts a Date (discord.js) or an ISO string (raw API data) */
+function toIsoString(value: unknown): string | undefined {
+  if (value instanceof Date) return isNaN(value.getTime()) ? undefined : value.toISOString();
+  return typeof value === "string" ? value : undefined;
+}
 
 function transformInteraction(msg: Message): DiscordInteraction | undefined {
+  // Only the deprecated `interaction` has `commandName`; `interactionMetadata`
+  // (discord.js 14.15+) has just the user, so the name stays empty
   const interaction = (msg as any).interaction ?? (msg as any).interactionMetadata;
   if (!interaction) return undefined;
 
@@ -468,7 +451,7 @@ function transformInteraction(msg: Message): DiscordInteraction | undefined {
   if (!user) return undefined;
 
   return {
-    name: interaction.commandName ?? interaction.name ?? "unknown",
+    name: interaction.commandName ?? interaction.name ?? "",
     user: {
       id: user.id,
       username: user.username,
@@ -480,19 +463,15 @@ function transformInteraction(msg: Message): DiscordInteraction | undefined {
   };
 }
 
-// ─── Voice Message Transformer ───
-
 function transformVoiceMessage(msg: Message): { duration: number; waveform?: string } | undefined {
-  // Discord voice messages have flags & 8192 set and an audio attachment with waveform
-  const flags = (msg as any).flags?.bitfield ?? (msg as any).flags ?? 0;
-  const isVoice = (flags & (1 << 13)) !== 0;
-  if (!isVoice) return undefined;
+  // MessageFlags.IsVoiceMessage (1 << 13 = 8192); the audio attachment carries duration and waveform
+  if ((msg.flags.bitfield & (1 << 13)) === 0) return undefined;
 
   const audioAtt = msg.attachments.find(a => a.contentType?.startsWith("audio/"));
   if (!audioAtt) return undefined;
 
   return {
-    duration: (audioAtt as any).duration ?? 0,
-    waveform: (audioAtt as any).waveform ?? undefined,
+    duration: audioAtt.duration ?? 0,
+    waveform: audioAtt.waveform ?? undefined,
   };
 }

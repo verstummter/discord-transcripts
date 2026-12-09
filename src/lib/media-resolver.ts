@@ -1,10 +1,11 @@
 import type {
   TranscriptData,
   DiscordMessage,
+  DiscordMessageSnapshot,
   DiscordEmbed,
   DiscordComponent,
 } from "../types/discord.js";
-import { getAvatarUrl } from "./markdown.js";
+import { emojiUrl, getAvatarUrl, guildIconUrl } from "./markdown.js";
 
 const CONCURRENCY = 10;
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB per resource
@@ -27,24 +28,12 @@ export async function resolveMediaUrls(
 ): Promise<Map<string, string>> {
   const urls = new Set<string>();
 
-  // Guild icon
-  if (data.guild?.icon) {
-    const icon = data.guild.icon;
-    if (icon.startsWith("https://") || icon.startsWith("http://")) {
-      urls.add(icon);
-    } else {
-      urls.add(`https://cdn.discordapp.com/icons/${data.guild.id}/${icon}.webp?size=64`);
-    }
-  }
+  if (data.guild?.icon) urls.add(guildIconUrl(data.guild.id, data.guild.icon));
 
   for (const msg of data.messages) {
     collectMessageUrls(msg, urls);
-
-    // Thread messages
-    if (msg.thread?.messages) {
-      for (const threadMsg of msg.thread.messages) {
-        collectMessageUrls(threadMsg, urls);
-      }
+    for (const threadMsg of msg.thread?.messages ?? []) {
+      collectMessageUrls(threadMsg, urls);
     }
   }
 
@@ -52,82 +41,36 @@ export async function resolveMediaUrls(
 }
 
 function collectMessageUrls(msg: DiscordMessage, urls: Set<string>): void {
-  // Author avatar
-  urls.add(getAvatarUrl(msg.author.id, msg.author.avatar, msg.author.discriminator));
-
-  // Referenced message avatar
-  if (msg.referencedMessage?.author) {
-    urls.add(getAvatarUrl(msg.referencedMessage.author.id, msg.referencedMessage.author.avatar, msg.referencedMessage.author.discriminator));
+  for (const user of [msg.author, msg.referencedMessage?.author, msg.interaction?.user]) {
+    if (user) urls.add(getAvatarUrl(user.id, user.avatar, user.discriminator));
   }
 
-  // Interaction user avatar
-  if (msg.interaction?.user) {
-    urls.add(getAvatarUrl(msg.interaction.user.id, msg.interaction.user.avatar, msg.interaction.user.discriminator));
+  for (const r of msg.reactions ?? []) {
+    if (r.emoji.id) urls.add(emojiUrl(r.emoji.id, r.emoji.animated));
+  }
+  for (const comp of msg.components ?? []) collectComponentUrls(comp, urls);
+  for (const answer of msg.poll?.answers ?? []) {
+    const emoji = answer.pollMedia.emoji;
+    if (emoji?.id) urls.add(emojiUrl(emoji.id, emoji.animated));
   }
 
-  // Attachments
-  if (msg.attachments) {
-    for (const att of msg.attachments) {
-      if (att.url) urls.add(att.url);
-    }
-  }
+  collectContentUrls(msg, urls);
+  for (const snap of msg.messageSnapshots ?? []) collectContentUrls(snap, urls);
+}
 
-  // Embeds
-  if (msg.embeds) {
-    for (const embed of msg.embeds) {
-      collectEmbedUrls(embed, urls);
-    }
+/** Text, attachments, embeds and stickers: the parts a message and a forwarded snapshot share */
+function collectContentUrls(
+  msg: DiscordMessageSnapshot,
+  urls: Set<string>,
+): void {
+  for (const att of msg.attachments ?? []) {
+    if (att.url) urls.add(att.url);
   }
-
-  // Stickers
-  if (msg.stickers) {
-    for (const s of msg.stickers) {
-      if (s.url) urls.add(s.url);
-    }
+  for (const embed of msg.embeds ?? []) collectEmbedUrls(embed, urls);
+  for (const s of msg.stickers ?? []) {
+    if (s.url) urls.add(s.url);
   }
-
-  // Reactions (custom emojis)
-  if (msg.reactions) {
-    for (const r of msg.reactions) {
-      if (r.emoji.id) {
-        const ext = r.emoji.animated ? "gif" : "webp";
-        urls.add(`https://cdn.discordapp.com/emojis/${r.emoji.id}.${ext}?size=48&quality=lossless`);
-      }
-    }
-  }
-
-  // Components (button emojis, V2 media)
-  if (msg.components) {
-    for (const comp of msg.components) {
-      collectComponentUrls(comp, urls);
-    }
-  }
-
-  // Poll emojis
-  if (msg.poll) {
-    for (const answer of msg.poll.answers) {
-      if (answer.pollMedia.emoji?.id) {
-        urls.add(`https://cdn.discordapp.com/emojis/${answer.pollMedia.emoji.id}.webp?size=48`);
-      }
-    }
-  }
-
-  // Custom emojis in message content
   collectTextEmojis(msg.content, urls);
-
-  // Forwarded messages
-  if (msg.messageSnapshots) {
-    for (const snap of msg.messageSnapshots) {
-      for (const att of snap.attachments ?? []) {
-        if (att.url) urls.add(att.url);
-      }
-      for (const embed of snap.embeds ?? []) collectEmbedUrls(embed, urls);
-      for (const s of snap.stickers ?? []) {
-        if (s.url) urls.add(s.url);
-      }
-      collectTextEmojis(snap.content, urls);
-    }
-  }
 }
 
 /** Extract custom emoji CDN URLs from any text that may contain Discord emoji markup */
@@ -136,8 +79,7 @@ function collectTextEmojis(text: string | undefined | null, urls: Set<string>): 
   const emojiPattern = /<(a?):(\w+):(\d+)>/g;
   let match: RegExpExecArray | null;
   while ((match = emojiPattern.exec(text)) !== null) {
-    const ext = match[1] ? "gif" : "webp";
-    urls.add(`https://cdn.discordapp.com/emojis/${match[3]}.${ext}?size=48&quality=lossless`);
+    urls.add(emojiUrl(match[3], !!match[1]));
   }
 }
 
@@ -149,57 +91,26 @@ function collectEmbedUrls(embed: DiscordEmbed, urls: Set<string>): void {
   if (embed.author?.iconUrl) urls.add(embed.author.iconUrl);
   if (embed.footer?.iconUrl) urls.add(embed.footer.iconUrl);
 
-  // Custom emojis in embed text fields
   collectTextEmojis(embed.description, urls);
   collectTextEmojis(embed.title, urls);
-  if (embed.fields) {
-    for (const field of embed.fields) {
-      collectTextEmojis(field.name, urls);
-      collectTextEmojis(field.value, urls);
-    }
+  for (const field of embed.fields ?? []) {
+    collectTextEmojis(field.name, urls);
+    collectTextEmojis(field.value, urls);
   }
   collectTextEmojis(embed.author?.name, urls);
   collectTextEmojis(embed.footer?.text, urls);
 }
 
 function collectComponentUrls(comp: DiscordComponent, urls: Set<string>): void {
-  // Button emojis
-  if (comp.emoji?.id) {
-    const ext = comp.emoji.animated ? "gif" : "webp";
-    urls.add(`https://cdn.discordapp.com/emojis/${comp.emoji.id}.${ext}?size=48&quality=lossless`);
+  if (comp.emoji?.id) urls.add(emojiUrl(comp.emoji.id, comp.emoji.animated));
+  if (comp.accessory?.media?.url) urls.add(comp.accessory.media.url);
+  for (const item of comp.items ?? []) {
+    if (item.media?.url) urls.add(item.media.url);
   }
-
-  // V2 section accessory
-  if (comp.accessory?.media?.url) {
-    urls.add(comp.accessory.media.url);
-  }
-
-  // V2 media gallery
-  if (comp.items) {
-    for (const item of comp.items) {
-      if ((item as any).media?.url) urls.add((item as any).media.url);
-    }
-  }
-
-  // V2 standalone thumbnail
-  if (comp.media?.url) {
-    urls.add(comp.media.url);
-  }
-
-  // V2 file
-  if (comp.file?.url) {
-    urls.add(comp.file.url);
-  }
-
-  // V2 text display emojis
+  if (comp.media?.url) urls.add(comp.media.url);
+  if (comp.file?.url) urls.add(comp.file.url);
   collectTextEmojis(comp.content, urls);
-
-  // Recurse into child components
-  if (comp.components) {
-    for (const child of comp.components) {
-      collectComponentUrls(child, urls);
-    }
-  }
+  for (const child of comp.components ?? []) collectComponentUrls(child, urls);
 }
 
 /** Download all URLs with concurrency limit, return map of URL → data URI */
@@ -246,7 +157,7 @@ function mimeFromUrl(url: string): string | undefined {
   } catch { return undefined; }
 }
 
-/** Pattern to match 172.16.0.0 - 172.31.255.255 private range */
+/** 172.16.0.0/12 */
 const PRIVATE_172 = /^172\.(1[6-9]|2\d|3[01])\./;
 
 /** Validate URL target to prevent SSRF against internal networks */
@@ -298,7 +209,7 @@ async function downloadAsDataUri(url: string): Promise<string | null> {
     if (SAFE_CONTENT_TYPES.has(rawType)) {
       contentType = rawType;
     } else {
-      // Fallback: derive from URL extension so audio/video still plays in browser
+      // Servers often send a generic type; the extension keeps audio and video playable
       const extMime = mimeFromUrl(url);
       contentType = extMime && SAFE_CONTENT_TYPES.has(extMime) ? extMime : "application/octet-stream";
     }

@@ -32,14 +32,14 @@ function HomepageHeader() {
             </Heading>
             <p className={styles.heroSubtitle}>{siteConfig.tagline}</p>
             <p className={styles.heroDescription}>
-              Self-contained HTML transcripts with embedded CSS, dark/light themes,
-              polls, voice messages, search, and more. No external dependencies in the output.
+              One HTML file with the CSS and scripts inlined. Dark and light themes,
+              polls, voice messages, threads and search.
             </p>
             <div className={styles.buttons}>
               <Link
                 className="button button--primary button--lg"
                 to="/docs/">
-                Get Started
+                Get started
               </Link>
               <Link
                 className="button button--outline button--lg"
@@ -59,34 +59,31 @@ function HomepageHeader() {
 
 type FeatureItem = {
   title: string;
-  icon: string;
   description: ReactNode;
 };
 
 const FeatureList: FeatureItem[] = [
   {
-    title: 'Drop-in discord.js Support',
-    icon: '🔌',
+    title: 'discord.js support',
     description: (
       <>
-        Pass a channel, get HTML back. Handles message fetching, role resolution,
-        and member colors automatically.
+        Pass a channel and get HTML back. Message fetching, role resolution
+        and member colors are handled for you.
       </>
     ),
   },
   {
-    title: 'Fully Self-Contained',
-    icon: '📦',
+    title: 'Self-contained output',
     description: (
       <>
-        Output is a single HTML file with all CSS and JS baked in.
-        No external fonts, scripts, or stylesheets. Just Discord CDN for media.
+        A single HTML file with all CSS and JS inlined. No external fonts,
+        scripts or stylesheets. Media loads from Discord's CDN unless you
+        set <code>embedMedia</code>.
       </>
     ),
   },
   {
-    title: 'Everything Discord Has',
-    icon: '💬',
+    title: 'Discord message types',
     description: (
       <>
         Embeds, polls, voice messages, threads, slash commands, reactions,
@@ -95,18 +92,16 @@ const FeatureList: FeatureItem[] = [
     ),
   },
   {
-    title: 'Dark & Light Themes',
-    icon: '🎨',
+    title: 'Dark and light themes',
     description: (
       <>
-        Pixel-perfect Discord themes with full CSS variable support.
-        Inject your own styles or swap out the font.
+        Discord's dark and light themes, built on CSS variables.
+        Add your own CSS or change the font.
       </>
     ),
   },
   {
-    title: 'Interactive Features',
-    icon: '🔍',
+    title: 'Interactive features',
     description: (
       <>
         Message search, date navigation, user stats, image lightbox,
@@ -115,21 +110,19 @@ const FeatureList: FeatureItem[] = [
     ),
   },
   {
-    title: 'Standalone Mode',
-    icon: '🛠️',
+    title: 'Standalone mode',
     description: (
       <>
-        Don't use discord.js? Pass your own data to <code>generateTranscriptHtml</code> and
-        get the same output. Works with any data source.
+        Without discord.js, pass your own data to <code>generateTranscriptHtml</code> and
+        get the same output.
       </>
     ),
   },
 ];
 
-function Feature({title, icon, description}: FeatureItem) {
+function Feature({title, description}: FeatureItem) {
   return (
     <div className={styles.featureCard}>
-      <div className={styles.featureIcon}>{icon}</div>
       <Heading as="h3">{title}</Heading>
       <p>{description}</p>
     </div>
@@ -143,7 +136,7 @@ function HomepageCode() {
         <div className="row">
           <div className="col col--8 col--offset-2">
             <Heading as="h2" className="text--center">
-              A few lines of code is all you need
+              Attach a transcript to a reply
             </Heading>
             <CodeBlock language="typescript" title="bot.ts">
               {usageCode}
@@ -160,8 +153,8 @@ function HomepageFeatures(): ReactNode {
     <section className={styles.features}>
       <div className="container">
         <div className={styles.featureGrid}>
-          {FeatureList.map((props, idx) => (
-            <Feature key={idx} {...props} />
+          {FeatureList.map((props) => (
+            <Feature key={props.title} {...props} />
           ))}
         </div>
       </div>

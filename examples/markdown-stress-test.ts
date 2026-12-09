@@ -59,11 +59,8 @@ const data: TranscriptData = {
     "3": ["20", "30"], // JaneDoe → Moderator + Member (green)
   },
   messages: [
-    // ════════════════════════════════════════════
-    // SECTION 1: MARKDOWN / TEXT FORMATTING
-    // ════════════════════════════════════════════
+    // Markdown
 
-    // Inline formatting
     msg("**bold** *italic* __underline__ ~~strikethrough~~ ||spoiler|| `inline code`"),
     msg("**__*~~combined formatting~~*__**"),
     msg("***bold italic*** __*underline italic*__"),
@@ -74,14 +71,12 @@ const data: TranscriptData = {
     msg("Text before\n> Quote in the middle\nText after"),
     msg(">>> Multi-paragraph block quote\nThis entire block\nis quoted"),
 
-    // Headers
     msg("# Heading 1\n## Heading 2\n### Heading 3"),
 
     // Lists
     msg("- Item A\n- Item B\n- Item C"),
     msg("Text before list\n- First\n- Second\nText after list"),
 
-    // Code blocks
     msg("```\nPlain code block\nwith multiple lines\n```"),
     msg("```js\nconst x = 42;\nconsole.log(x);\n```"),
     msg("```python\ndef hello():\n    print(\"world\")\n```"),
@@ -124,7 +119,7 @@ const data: TranscriptData = {
     }),
     // Lottie sticker cannot be drawn as an image
     msg("", { stickers: [{ id: "1", name: "Wumpus Wave", formatType: 3, url: "https://media.discordapp.net/stickers/1.json" }] }),
-    // System messages added in this version
+    // Thread-created and poll-result system messages
     msg("Planning thread", { type: DiscordMessageType.ThreadCreated }),
     msg("", {
       type: DiscordMessageType.PollResult,
@@ -148,9 +143,7 @@ const data: TranscriptData = {
     // @everyone and @here
     msg("Hey @everyone, important announcement! Also @here for those online."),
 
-    // ════════════════════════════════════════════
-    // SECTION 2: MENTIONS
-    // ════════════════════════════════════════════
+    // Mentions
 
     msg("User mention: <@1> Nick format: <@!3> Role: <@&10> Channel: <#2> Voice: <#3>", {
       mentions: [
@@ -159,9 +152,7 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ════════════════════════════════════════════
-    // SECTION 3: TIMESTAMPS (all formats)
-    // ════════════════════════════════════════════
+    // Timestamps, every format
 
     msg([
       `Short time: <t:${now}:t>`,
@@ -173,18 +164,13 @@ const data: TranscriptData = {
       `Relative: <t:${now}:R>`,
     ].join("\n")),
 
-    // ════════════════════════════════════════════
-    // SECTION 4: EMOJI
-    // ════════════════════════════════════════════
+    // Emoji
 
     msg("Unicode: 🎉🔥💀👍❤️🤣😭🥺✨💯"),
     msg("Custom static: <:pepe:123456> Animated: <a:dance:789012>"),
 
-    // ════════════════════════════════════════════
-    // SECTION 5: REPLIES
-    // ════════════════════════════════════════════
+    // Replies
 
-    // Reply with referenced message
     msg("This is a reply to the first message", {
       type: DiscordMessageType.Reply,
       messageReference: { messageId: "1" },
@@ -204,14 +190,10 @@ const data: TranscriptData = {
       referencedMessage: null,
     }),
 
-    // ════════════════════════════════════════════
-    // SECTION 6: MESSAGE VARIANTS
-    // ════════════════════════════════════════════
+    // Message variants
 
-    // Edited message
     msg("This was edited after posting", { editedTimestamp: new Date().toISOString() }),
 
-    // Pinned message
     msg("This message is pinned and important!", { pinned: true }),
 
     // globalName display (user2 has globalName "Jane")
@@ -226,9 +208,7 @@ const data: TranscriptData = {
     // ChatInputCommand (slash command)
     msg("Here are your server stats:", { type: DiscordMessageType.ChatInputCommand, author: bot }),
 
-    // ════════════════════════════════════════════
-    // SECTION 7: SYSTEM MESSAGES
-    // ════════════════════════════════════════════
+    // System messages
 
     msg("", { type: DiscordMessageType.UserJoin }),
     msg("", { type: DiscordMessageType.GuildBoost }),
@@ -247,9 +227,7 @@ const data: TranscriptData = {
     msg("", { type: DiscordMessageType.StageSpeaker }),
     msg("AMA with the devs", { type: DiscordMessageType.StageTopic }),
 
-    // ════════════════════════════════════════════
-    // SECTION 8: REACTIONS
-    // ════════════════════════════════════════════
+    // Reactions
 
     msg("React to this message!", {
       reactions: [
@@ -260,11 +238,8 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ════════════════════════════════════════════
-    // SECTION 9: EMBEDS - ALL VARIANTS
-    // ════════════════════════════════════════════
+    // Embeds
 
-    // Rich embed with every field
     msg("Full rich embed:", {
       embeds: [
         {
@@ -294,7 +269,6 @@ const data: TranscriptData = {
       ],
     }),
 
-    // Minimal embed
     msg("Minimal embed:", {
       embeds: [
         {
@@ -345,7 +319,6 @@ const data: TranscriptData = {
       ],
     }),
 
-    // Multiple embeds on one message
     msg("Multiple embeds:", {
       embeds: [
         { title: "Embed A", description: "First", color: 0x5865f2 },
@@ -354,11 +327,8 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ════════════════════════════════════════════
-    // SECTION 10: ATTACHMENTS — ALL TYPES
-    // ════════════════════════════════════════════
+    // Attachments
 
-    // Image with description
     msg("Image with alt text:", {
       attachments: [
         {
@@ -374,7 +344,6 @@ const data: TranscriptData = {
       ],
     }),
 
-    // Spoiler image
     msg("Spoiler image:", {
       attachments: [
         {
@@ -390,7 +359,6 @@ const data: TranscriptData = {
       ],
     }),
 
-    // Video attachment
     msg("Video attachment:", {
       attachments: [
         {
@@ -405,7 +373,6 @@ const data: TranscriptData = {
       ],
     }),
 
-    // Audio attachment
     msg("Audio attachment:", {
       attachments: [
         {
@@ -435,7 +402,6 @@ const data: TranscriptData = {
       ],
     }),
 
-    // Generic file
     msg("File attachment:", {
       attachments: [
         {
@@ -448,9 +414,7 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ════════════════════════════════════════════
-    // SECTION 11: STICKERS
-    // ════════════════════════════════════════════
+    // Stickers
 
     // Sticker with URL
     msg("", {
@@ -475,11 +439,8 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ════════════════════════════════════════════
-    // SECTION 12: V1 COMPONENTS
-    // ════════════════════════════════════════════
+    // V1 components
 
-    // All button styles
     msg("V1 button styles:", {
       author: bot,
       components: [
@@ -504,7 +465,6 @@ const data: TranscriptData = {
       ],
     }),
 
-    // Select menu
     msg("V1 select menu:", {
       author: bot,
       components: [
@@ -535,9 +495,7 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ════════════════════════════════════════════
-    // SECTION 13: V2 COMPONENTS
-    // ════════════════════════════════════════════
+    // V2 components
 
     // Container with text, separator, section with thumbnail, media gallery
     msg("", {
@@ -652,17 +610,13 @@ const data: TranscriptData = {
       ],
     }),
 
-    // ════════════════════════════════════════════
-    // SECTION 14: THREADS
-    // ════════════════════════════════════════════
+    // Threads
 
     msg("Message that started a thread", {
       thread: { id: "t1", name: "Discussion Thread", messageCount: 42 },
     }),
 
-    // ════════════════════════════════════════════
-    // SECTION 15: EDGE CASES
-    // ════════════════════════════════════════════
+    // Edge cases
 
     // Long content (2000 chars)
     msg("A".repeat(2000)),
@@ -672,10 +626,9 @@ const data: TranscriptData = {
     msg("Second grouped message (should merge)"),
     msg("Third grouped message"),
 
-    // Short message after long
     msg("Short after long"),
 
-    // ─── embedMedia: message with mixed media for data URI resolution ───
+    // Media that the _resolvedMedia variant below swaps for data URIs
     msg("Embedded media test: image attachment + custom emoji <:fire:999888777>", {
       attachments: [
         { id: "emb1", filename: "embedded.png", size: 100, url: "https://example.com/embedded.png", contentType: "image/png", width: 200, height: 200 },
@@ -699,8 +652,6 @@ const data: TranscriptData = {
   ],
 };
 
-// ─── Generate with dark theme (all features on) ───
-
 const html = generateTranscriptHtml(data, {
   theme: "dark",
   showReactions: true,
@@ -720,8 +671,6 @@ const html = generateTranscriptHtml(data, {
 
 writeFileSync("stress-test-output.html", html);
 console.log(`Dark theme transcript: stress-test-output.html (${(html.length / 1024).toFixed(1)} KB, ${data.messages.length} messages)`);
-
-// ─── Generate compact + light theme variant ───
 
 const htmlLight = generateTranscriptHtml(data, {
   theme: "light",
@@ -743,9 +692,7 @@ const htmlLight = generateTranscriptHtml(data, {
 writeFileSync("stress-test-light.html", htmlLight);
 console.log(`Light/compact transcript: stress-test-light.html (${(htmlLight.length / 1024).toFixed(1)} KB)`);
 
-// ─── Generate variant with simulated embedMedia (data URI resolution) ───
-
-// Simulate a resolved media map (in real usage, resolveMediaUrls() produces this)
+// In real use, resolveMediaUrls() builds this map
 const fakeDataUri = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==";
 const resolvedMedia = new Map<string, string>([
   ["https://example.com/embedded.png", fakeDataUri],
@@ -767,7 +714,6 @@ const htmlEmbed = generateTranscriptHtml(data, {
   _resolvedMedia: resolvedMedia,
 });
 
-// Verify data URIs appear in the output
 const dataUriCount = (htmlEmbed.match(/data:image\/png;base64,/g) || []).length;
 console.log(`Embedded media transcript: ${dataUriCount} data URIs resolved (expected ≥7)`);
 writeFileSync("stress-test-embedded.html", htmlEmbed);

@@ -1,7 +1,5 @@
 /**
  * Example: Discord.js Bot with discord-transcript
- *
- * One function call generates a full HTML transcript from a channel.
  */
 
 import {
@@ -20,8 +18,6 @@ const client = new Client({
         GatewayIntentBits.MessageContent,
     ],
 });
-
-// ─── Register Slash Command ───
 
 client.once("ready", async () => {
     console.log(`Logged in as ${client.user?.tag}`);
@@ -50,8 +46,6 @@ client.once("ready", async () => {
     await client.application?.commands.create(command);
 });
 
-// ─── Handle Slash Command ───
-
 client.on("interactionCreate", async (interaction) => {
     if (!interaction.isChatInputCommand()) return;
     if (interaction.commandName !== "transcript") return;
@@ -65,7 +59,6 @@ client.on("interactionCreate", async (interaction) => {
             | "light";
         const channel = interaction.channel as TextChannel;
 
-        // One function call — fetches messages, resolves roles, generates HTML
         const result = await createTranscript(channel, { theme, limit });
 
         await interaction.editReply({
@@ -80,5 +73,4 @@ client.on("interactionCreate", async (interaction) => {
     }
 });
 
-// Start the bot
 client.login(process.env.DISCORD_TOKEN);

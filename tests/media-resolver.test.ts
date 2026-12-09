@@ -10,7 +10,7 @@ type Handler = (url: string) => Response;
 /** Replace fetch with a handler and record every URL requested */
 function mockFetch(handler: Handler): string[] {
   const calls: string[] = [];
-  globalThis.fetch = (async (input: any) => {
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
     const url = String(input);
     calls.push(url);
     return handler(url);

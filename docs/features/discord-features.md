@@ -57,9 +57,9 @@ const message = {
 
 ## Slash Command Context
 
-Messages of type `20` (ChatInputCommand) or `23` (ContextMenuCommand) get a "used /command" line above the message, just like in Discord.
+A message with an `interaction` field (usually type `20`, ChatInputCommand, or `23`, ContextMenuCommand) gets a "used /command" line above it, as in Discord. It always starts a new message group, so consecutive command responses each keep their line.
 
-Shows up when the message has type 20/23 and an `interaction` field.
+When `name` is empty the line reads "used a command". `createTranscript` leaves it empty for messages that only carry `interactionMetadata`, because Discord doesn't send the command name there.
 
 ```typescript
 const message = {

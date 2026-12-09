@@ -1,5 +1,3 @@
-// discord-transcript - npm package entry point
-
 export { createTranscript } from "./lib/discord-adapter.js";
 export type { CreateTranscriptOptions, TranscriptResult } from "./lib/discord-adapter.js";
 export { generateTranscriptHtml } from "./lib/generator.js";

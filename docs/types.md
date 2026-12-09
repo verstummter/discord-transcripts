@@ -232,7 +232,7 @@ See [Polls feature](./features/discord-features#polls) for rendering details.
 
 ```typescript
 interface DiscordInteraction {
-  name: string;                 // Slash command or context menu name
+  name: string;                 // Slash command or context menu name; empty if unknown
   user: DiscordUser;            // User who triggered it
 }
 ```

@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Poll answer emoji use the same image URL as other custom emoji, so animated ones animate.
+
+### Fixed
+
+- `createTranscript` gave every poll answer `answerId: 0` and passed `expiry` through as a `Date` instead of an ISO string.
+- Messages that only carry `interactionMetadata` showed "used /unknown"; they now show "used a command".
+- A command response grouped under the previous message from the same bot lost its "used /command" line.
+
 ## [1.4.0] - 2026-11-18
 
 ### Added
@@ -112,6 +124,7 @@ The project is now open source.
 
 Versions 1.1.0 through 1.1.4 were published before this changelog was started.
 
+[Unreleased]: https://github.com/verstummter/discord-transcripts/compare/v1.4.0...HEAD
 [1.4.0]: https://github.com/verstummter/discord-transcripts/releases/tag/v1.4.0
 [1.3.0]: https://github.com/verstummter/discord-transcripts/releases/tag/v1.3.0
 [1.2.0]: https://github.com/verstummter/discord-transcripts/releases/tag/v1.2.0
