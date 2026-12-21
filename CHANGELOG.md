@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- `sanitize-html` is now at least 2.19.0. Earlier versions took quadratic time on link URLs containing many `<!-- -->` comments, so a very large crafted message could stall rendering.
+
 ## [1.4.1] - 2026-12-09
 
 ### Changed
@@ -124,6 +130,7 @@ The project is now open source.
 
 Versions 1.1.0 through 1.1.4 were published before this changelog was started.
 
+[Unreleased]: https://github.com/verstummter/discord-transcripts/compare/v1.4.1...HEAD
 [1.4.1]: https://github.com/verstummter/discord-transcripts/releases/tag/v1.4.1
 [1.4.0]: https://github.com/verstummter/discord-transcripts/releases/tag/v1.4.0
 [1.3.0]: https://github.com/verstummter/discord-transcripts/releases/tag/v1.3.0
