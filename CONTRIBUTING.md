@@ -57,3 +57,10 @@ When you add a feature or fix a rendering bug, add a message to `examples/markdo
 ## Pull requests
 
 Keep each pull request to one change, describe what it does and how you checked it, and make sure `bun run typecheck`, `bun test` and `bun run build` pass. CI runs all three, plus the examples and the docs build.
+
+## Releasing (maintainers)
+
+1. Set the version in `package.json`, date the changelog section, and push to `main`.
+2. When CI passes, create a GitHub release with the tag `v<version>`.
+
+Publishing the release runs `.github/workflows/publish.yml`, which tests, builds and publishes that tag to npm. To retry a failed publish, run the workflow by hand with the tag.
