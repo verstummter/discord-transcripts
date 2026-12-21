@@ -18,8 +18,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Buttons used as Section accessories were dropped.
 - Select menus showed "Make a selection" instead of their placeholder.
-- In expanded threads, users who only appear in the thread showed as "@Unknown User" and replies had no jump link. Links to a message in a collapsed thread now open it.
-- Mentions of users known only from a replied-to message showed "@Unknown User".
+- In expanded threads, users who only appear in the thread showed as `@Unknown User` and replies had no jump link. Links to a message in a collapsed thread now open it.
+- Mentions of users known only from a replied-to message showed `@Unknown User`.
 - `customRenderers` for buttons and select menus were ignored inside action rows.
 - Several texts in one Section were shown side by side instead of stacked.
 
