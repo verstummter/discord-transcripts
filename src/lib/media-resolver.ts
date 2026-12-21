@@ -1,3 +1,10 @@
+import dns from "node:dns/promises";
+import { once } from "node:events";
+import http from "node:http";
+import https from "node:https";
+import { BlockList, isIPv6 } from "node:net";
+import { pipeline, type Readable } from "node:stream";
+import { createBrotliDecompress, createUnzip } from "node:zlib";
 import type {
   TranscriptData,
   DiscordMessage,
@@ -10,6 +17,7 @@ import { emojiUrl, getAvatarUrl, guildIconUrl } from "./markdown.js";
 const CONCURRENCY = 10;
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB per resource
 const MAX_REDIRECTS = 5;
+const TIMEOUT_MS = 30_000; // per resource, including redirects
 
 /**
  * Collect all media URLs from transcript data, download them,
@@ -103,7 +111,7 @@ function collectEmbedUrls(embed: DiscordEmbed, urls: Set<string>): void {
 
 function collectComponentUrls(comp: DiscordComponent, urls: Set<string>): void {
   if (comp.emoji?.id) urls.add(emojiUrl(comp.emoji.id, comp.emoji.animated));
-  if (comp.accessory?.media?.url) urls.add(comp.accessory.media.url);
+  if (comp.accessory) collectComponentUrls(comp.accessory, urls);
   for (const item of comp.items ?? []) {
     if (item.media?.url) urls.add(item.media.url);
   }
@@ -157,65 +165,128 @@ function mimeFromUrl(url: string): string | undefined {
   } catch { return undefined; }
 }
 
-/** 172.16.0.0/12 */
-const PRIVATE_172 = /^172\.(1[6-9]|2\d|3[01])\./;
+const INTERNAL_HOSTNAME = /(^|\.)(localhost|local|internal)\.?$/;
 
-/** Validate URL target to prevent SSRF against internal networks */
-function isAllowedUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
-    const host = parsed.hostname.toLowerCase();
-    if (host === "localhost" || host.endsWith(".localhost") || host.startsWith("127.") || host === "[::1]" || host === "0.0.0.0" || host === "[::]") return false;
-    if (host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("169.254.")) return false;
-    if (PRIVATE_172.test(host)) return false;
-    if (host.endsWith(".local") || host.endsWith(".internal")) return false;
-    // Block IPv6 private ranges: mapped IPv4 (::ffff:), unique local (fc/fd), link-local (fe80)
-    if (host.startsWith("[::ffff:")) return false;
-    if (/^\[f[cd]/.test(host)) return false;
-    if (host.startsWith("[fe80:")) return false;
-    return true;
-  } catch { return false; }
+/** IPv6 is limited to global unicast plus NAT64, which IPv6-only networks use to reach IPv4 hosts */
+const allowedIPv6 = new BlockList();
+allowedIPv6.addSubnet("2000::", 3, "ipv6");
+allowedIPv6.addSubnet("64:ff9b::", 96, "ipv6");
+
+const blockedAddresses = new BlockList();
+blockedAddresses.addSubnet("2001::", 23, "ipv6"); // Teredo and other protocol assignments
+blockedAddresses.addSubnet("2002::", 16, "ipv6"); // 6to4
+for (const [network, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10], // carrier-grade NAT
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16], // link-local, cloud metadata
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15], // benchmarking
+  ["224.0.0.0", 4], // multicast
+  ["240.0.0.0", 4], // reserved, broadcast
+] as const) {
+  blockedAddresses.addSubnet(network, prefix, "ipv4");
+  blockedAddresses.addSubnet(`64:ff9b::${network}`, 96 + prefix, "ipv6");
+}
+
+function isPublicAddress(address: string): boolean {
+  if (!isIPv6(address)) return !blockedAddresses.check(address, "ipv4");
+  return allowedIPv6.check(address, "ipv6") && !blockedAddresses.check(address, "ipv6");
+}
+
+/** GET a URL without following redirects, refusing hosts on internal networks (SSRF) */
+async function requestPublic(url: URL, signal: AbortSignal): Promise<http.IncomingMessage> {
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Unsupported protocol");
+  if (INTERNAL_HOSTNAME.test(url.hostname)) throw new Error("Internal hostname");
+
+  const addresses = await dns.lookup(url.hostname.replace(/^\[|\]$/g, ""), { all: true });
+  if (!addresses.every(({ address }) => isPublicAddress(address))) throw new Error("Internal address");
+
+  const { request } = url.protocol === "https:" ? https : http;
+  return new Promise((resolve, reject) => {
+    request(url, {
+      headers: {
+        "User-Agent": "discord-transcripts/media-resolver",
+        Accept: "*/*",
+        "Accept-Encoding": "identity",
+      },
+      signal,
+      // A pooled socket may have been opened to an address that was never checked
+      agent: false,
+      // Connect to the checked addresses: a second DNS query could return different ones
+      lookup: (_hostname, options, callback) => {
+        if (options.all) callback(null, addresses);
+        else callback(null, addresses[0].address, addresses[0].family);
+      },
+    }, resolve)
+      .on("error", reject)
+      // Without this listener Node drops a 101 response and the promise never settles
+      .on("upgrade", (_res, socket) => {
+        socket.destroy();
+        reject(new Error("Unexpected protocol upgrade"));
+      })
+      .end();
+  });
+}
+
+/** Response body, decompressed for servers that ignore `Accept-Encoding: identity` */
+function decodedBody(res: http.IncomingMessage): Readable {
+  const encoding = res.headers["content-encoding"]?.toLowerCase();
+  // Pipeline errors also surface while reading the returned stream
+  if (encoding === "br") return pipeline(res, createBrotliDecompress(), () => {});
+  if (encoding === "gzip" || encoding === "deflate") return pipeline(res, createUnzip(), () => {});
+  return res;
+}
+
+async function readBody(res: http.IncomingMessage): Promise<Buffer | null> {
+  if (Number(res.headers["content-length"]) > MAX_FILE_SIZE) {
+    res.destroy();
+    return null;
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of decodedBody(res)) {
+    size += chunk.length;
+    if (size > MAX_FILE_SIZE) return null; // leaving the loop destroys the stream
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 async function downloadAsDataUri(url: string): Promise<string | null> {
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
   try {
-    // Follow redirects by hand so every hop is checked against the SSRF rules
-    const signal = AbortSignal.timeout(30_000);
-    let current = url;
-    let res: Response | undefined;
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      if (!isAllowedUrl(current)) return null;
-      res = await fetch(current, {
-        headers: { "User-Agent": "discord-transcripts/media-resolver" },
-        redirect: "manual",
-        signal,
-      });
-      if (res.status < 300 || res.status >= 400) break;
-      const location = res.headers.get("location");
-      if (!location || hop === MAX_REDIRECTS) return null;
-      current = new URL(location, current).toString();
-    }
-    if (!res || !res.ok) return null;
-
-    const contentLength = res.headers.get("content-length");
-    if (contentLength && parseInt(contentLength) > MAX_FILE_SIZE) return null;
-
-    const buffer = await res.arrayBuffer();
-    if (buffer.byteLength > MAX_FILE_SIZE) return null;
-
-    const rawType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-    let contentType: string;
-    if (SAFE_CONTENT_TYPES.has(rawType)) {
-      contentType = rawType;
-    } else {
-      // Servers often send a generic type; the extension keeps audio and video playable
-      const extMime = mimeFromUrl(url);
-      contentType = extMime && SAFE_CONTENT_TYPES.has(extMime) ? extMime : "application/octet-stream";
-    }
-    const base64 = Buffer.from(buffer).toString("base64");
-    return `data:${contentType};base64,${base64}`;
+    // A DNS lookup cannot be aborted, so the timeout has to be raced
+    return await Promise.race([fetchDataUri(url, signal), once(signal, "abort").then(() => null)]);
   } catch {
     return null;
   }
+}
+
+async function fetchDataUri(url: string, signal: AbortSignal): Promise<string | null> {
+  let current = new URL(url);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await requestPublic(current, signal);
+    const { statusCode = 0, headers } = res;
+    if (statusCode >= 200 && statusCode < 300) return toDataUri(res, url);
+
+    res.destroy();
+    if (statusCode < 300 || statusCode >= 400 || !headers.location) return null;
+    current = new URL(headers.location, current);
+  }
+  return null;
+}
+
+async function toDataUri(res: http.IncomingMessage, url: string): Promise<string | null> {
+  const body = await readBody(res);
+  if (!body) return null;
+
+  const rawType = (res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+  // Servers often send a generic type; the extension keeps audio and video playable
+  const contentType = [rawType, mimeFromUrl(url)].find((type) => type && SAFE_CONTENT_TYPES.has(type))
+    ?? "application/octet-stream";
+  return `data:${contentType};base64,${body.toString("base64")}`;
 }

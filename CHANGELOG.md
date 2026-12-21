@@ -7,6 +7,21 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Security
 
 - `sanitize-html` is now at least 2.19.0. Earlier versions took quadratic time on link URLs containing many `<!-- -->` comments, so a very large crafted message could stall rendering.
+- `embedMedia` downloaded from internal networks when a public hostname resolved to a private address, or through `localhost.` with a trailing dot. Every resolved address is now checked on each redirect, only checked addresses are connected to, and more reserved IPv4 and IPv6 ranges are blocked.
+
+### Changed
+
+- `customRenderers` also apply to Section accessories.
+- The text of a Section is wrapped in `.discord-v2-section-text`. Custom CSS using `.discord-v2-section > .discord-v2-text-display` needs updating.
+
+### Fixed
+
+- Buttons used as Section accessories were dropped.
+- Select menus showed "Make a selection" instead of their placeholder.
+- In expanded threads, users who only appear in the thread showed as "@Unknown User" and replies had no jump link. Links to a message in a collapsed thread now open it.
+- Mentions of users known only from a replied-to message showed "@Unknown User".
+- `customRenderers` for buttons and select menus were ignored inside action rows.
+- Several texts in one Section were shown side by side instead of stacked.
 
 ## [1.4.1] - 2026-12-09
 
