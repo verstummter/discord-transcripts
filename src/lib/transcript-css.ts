@@ -1295,9 +1295,21 @@ ol.discord-list > .discord-list-item,
   gap: 16px;
 }
 
+.discord-v2-section-text {
+  flex: 1;
+  min-width: 0;
+}
+
 .discord-v2-section-accessory {
   flex-shrink: 0;
   margin-left: auto;
+  max-width: 50%;
+}
+
+/* Long labels wrap instead of squeezing the text beside them */
+.discord-v2-section-accessory .discord-button {
+  max-width: 100%;
+  white-space: normal;
 }
 
 .discord-v2-thumbnail-img {

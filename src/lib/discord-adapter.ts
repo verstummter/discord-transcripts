@@ -342,6 +342,7 @@ function transformComponent(raw: any): DiscordComponent {
   // V1: ActionRow (1), Button (2), TextInput (4), Selects (3, 5-8)
   if (raw.style !== undefined) result.style = raw.style;
   if (raw.label) result.label = raw.label;
+  if (raw.placeholder) result.placeholder = raw.placeholder;
   if (raw.custom_id) result.customId = raw.custom_id;
   if (raw.url) result.url = raw.url;
   if (raw.disabled) result.disabled = raw.disabled;
@@ -360,15 +361,8 @@ function transformComponent(raw: any): DiscordComponent {
   if (raw.accent_color !== undefined) result.accentColor = raw.accent_color;
   if (raw.spoiler) result.spoiler = raw.spoiler;
 
-  // V2: Section (9) - accessory (Thumbnail)
-  if (raw.accessory) {
-    result.accessory = {
-      type: raw.accessory.type,
-      media: raw.accessory.media,
-      description: raw.accessory.description,
-      spoiler: raw.accessory.spoiler,
-    };
-  }
+  // V2: Section (9) - accessory (Thumbnail or Button)
+  if (raw.accessory) result.accessory = transformComponent(raw.accessory);
 
   // V2: MediaGallery (12) - items
   if (raw.items) {

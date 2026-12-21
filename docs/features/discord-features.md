@@ -207,7 +207,8 @@ const message = {
 
 **How it looks:**
 - Thread messages appear inline with a left border
-- Toggle says "Show thread (N replies)" / "Hide thread"
+- Toggle says "Show thread" / "Hide thread"
+- Replies link to other messages in the thread, and a link to a message in a closed thread opens it
 - Each reply is fully rendered with avatar, timestamp, and content
 - The thread name shows in the indicator bar
 

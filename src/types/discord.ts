@@ -263,6 +263,8 @@ export interface DiscordComponent {
   type: number;
   style?: number;
   label?: string;
+  /** Text of a select menu (types 3, 5-8) with nothing chosen */
+  placeholder?: string;
   emoji?: DiscordEmoji;
   customId?: string;
   url?: string;
@@ -274,7 +276,7 @@ export interface DiscordComponent {
   accentColor?: number;
   /** Whether this component is a spoiler (Container, Thumbnail, File) */
   spoiler?: boolean;
-  /** Thumbnail/image accessory for Section (type 9) */
+  /** Thumbnail (type 11) or Button (type 2) beside the text of a Section (type 9) */
   accessory?: DiscordComponentAccessory;
   /** Media items for MediaGallery (type 12) */
   items?: DiscordMediaGalleryItem[];
@@ -290,12 +292,7 @@ export interface DiscordComponent {
   description?: string;
 }
 
-export interface DiscordComponentAccessory {
-  type: number;
-  media?: { url: string };
-  description?: string;
-  spoiler?: boolean;
-}
+export type DiscordComponentAccessory = DiscordComponent;
 
 export interface DiscordMediaGalleryItem {
   media: { url: string };

@@ -118,6 +118,7 @@ const html = generateTranscriptHtml(data, {
 2. If you have, we call it with the full `DiscordComponent` object
 3. Your function needs to return an HTML string
 4. Child components are **not** automatically rendered - your custom renderer handles the full output
+5. Buttons and selects in an ActionRow, and Section accessories (Thumbnail or Button), use the renderer for their own type
 
 ### Component type reference
 

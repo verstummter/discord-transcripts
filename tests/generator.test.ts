@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { generateTranscriptHtml as render, DiscordChannelType, DiscordMessageType } from "../src/index.js";
+import { generateTranscriptHtml as render, DiscordChannelType, DiscordMessageType, type DiscordComponent } from "../src/index.js";
 import { alice, bob, body, count, message, transcript } from "./helpers.js";
 
 describe("document", () => {
@@ -278,12 +278,70 @@ describe("rich content", () => {
     expect(out).toContain('<div class="custom-thing"></div>');
   });
 
+  test("a section accessory is a thumbnail or a button", () => {
+    const section = (accessory: DiscordComponent) =>
+      transcript([message("", { components: [{ type: 9, components: [{ type: 10, content: "text" }], accessory }] })]);
+    const button = section({ type: 2, style: 5, label: "Docs", url: "https://example.com" });
+    const thumbnail = section({ type: 11, media: { url: "https://cdn.example/t.png" }, description: "alt" });
+
+    expect(body(render(button))).toContain('<div class="discord-v2-section-accessory"><a href="https://example.com" class="discord-button discord-button-link" target="_blank" rel="noopener noreferrer">Docs</a></div>');
+    expect(body(render(thumbnail))).toContain('<div class="discord-v2-section-accessory"><img src="https://cdn.example/t.png" alt="alt" class="discord-v2-thumbnail-img" loading="lazy" /></div>');
+    expect(body(render(button, { customRenderers: { 2: (c) => `<i>${c.label}</i>` } }))).toContain('<div class="discord-v2-section-accessory"><i>Docs</i></div>');
+  });
+
+  test("the texts of a section share one column beside the accessory", () => {
+    const out = body(render(transcript([message("", {
+      components: [{ type: 9, components: [{ type: 10, content: "one" }, { type: 10, content: "two" }], accessory: { type: 2, label: "Go" } }],
+    })])));
+    expect(out).toContain('<div class="discord-v2-section-text"><div class="discord-v2-text-display">one</div><div class="discord-v2-text-display">two</div></div><div class="discord-v2-section-accessory">');
+  });
+
+  test("custom renderers apply inside action rows", () => {
+    const data = transcript([message("", {
+      components: [{ type: 1, components: [{ type: 2, label: "Go" }, { type: 3, placeholder: "Pick" }, { type: 10, content: "not shown" }] }],
+    })]);
+    expect(body(render(data, { customRenderers: { 2: (c) => `<i>${c.label}</i>`, 3: (c) => `<b>${c.placeholder}</b>` } })))
+      .toContain('<div class="discord-component-row"><i>Go</i><b>Pick</b></div>');
+    expect(body(render(data))).toContain('<div class="discord-component-row"><span class="discord-button discord-button-secondary">Go</span><div class="discord-select"><span class="discord-select-placeholder">Pick</span></div></div>');
+  });
+
+  test("select menus show their placeholder, then their label, then a default", () => {
+    const out = body(render(transcript([message("", {
+      components: [{ type: 1, components: [{ type: 3, placeholder: "Pick a role", label: "unused" }, { type: 5, label: "Pick a user" }, { type: 8 }] }],
+    })])));
+    expect([...out.matchAll(/discord-select-placeholder">([^<]*)</g)].map((m) => m[1])).toEqual(["Pick a role", "Pick a user", "Make a selection"]);
+  });
+
   test("threads: indicator, and inline expansion when enabled", () => {
     const data = transcript([message("root", { thread: { id: "5", name: "Side topic", messageCount: 1, messages: [message("in thread", { author: bob })] } })]);
     const collapsed = body(render(data));
     expect(collapsed).toContain("Side topic");
     expect(collapsed).not.toContain("in thread");
     expect(body(render(data, { expandThreads: true }))).toContain("in thread");
+  });
+
+  test("expanded threads resolve their own users and link their replies", () => {
+    const first = message("hi", { author: bob, mentions: [{ id: "77", username: "carol" }] });
+    const reply = message(`<@${bob.id}> and <@77>`, { referencedMessage: first });
+    const thread = { id: "5", name: "Side topic", messages: [first, reply] };
+    const out = body(render(transcript([message("root", { thread })]), { expandThreads: true }));
+    expect(out).toContain("@bob");
+    expect(out).toContain("@carol");
+    expect(out).not.toContain("@Unknown User");
+    expect(out).toContain(`href="#msg-${first.id}"`);
+  });
+
+  test("replies never link to thread messages that are not rendered", () => {
+    const inThread = message("in thread", { author: bob });
+    const thread = { id: "5", name: "Side topic", messages: [inThread] };
+    const reply = message("reply", { referencedMessage: inThread });
+    const data = transcript([message("root", { thread }), reply]);
+    expect(body(render(data, { expandThreads: true }))).toContain("discord-reply-link");
+    expect(body(render(data))).not.toContain("discord-reply-link");
+    expect(body(render(data, { expandThreads: true, showThreads: false }))).not.toContain("discord-reply-link");
+    // System messages are a single line without their thread
+    const system = transcript([message("Side topic", { type: DiscordMessageType.ThreadCreated, thread }), reply]);
+    expect(body(render(system, { expandThreads: true }))).not.toContain("discord-reply-link");
   });
 });
 
@@ -322,6 +380,14 @@ describe("message details", () => {
     expect(out).toContain("@bob");
     expect(out).toContain("<strong>look</strong>");
     expect(out).not.toContain("&lt;@");
+  });
+
+  test("users known only from a replied-to message resolve", () => {
+    const outside = message("ask <@77>", { author: bob, mentions: [{ id: "77", username: "carol" }] });
+    const out = body(render(transcript([message(`thanks <@${bob.id}>`, { referencedMessage: outside })])));
+    expect(out).toContain("@carol");
+    expect(out).toContain("@bob");
+    expect(out).not.toContain("@Unknown User");
   });
 
   test("system messages use the display name", () => {

@@ -279,6 +279,7 @@ interface DiscordComponent {
   type: number;
   style?: number;               // Button style (1-5)
   label?: string;
+  placeholder?: string;         // Select menu text
   emoji?: DiscordEmoji;
   customId?: string;
   url?: string;
@@ -287,7 +288,7 @@ interface DiscordComponent {
   content?: string;             // V2 TextDisplay/Label
   accentColor?: number;         // V2 Container border color
   spoiler?: boolean;
-  accessory?: DiscordComponentAccessory;
+  accessory?: DiscordComponentAccessory;  // Beside a Section: Thumbnail or Button
   items?: DiscordMediaGalleryItem[];
   file?: { url: string; contentType?: string };
   spacing?: number;             // Separator: 1 = small, 2 = large
@@ -295,7 +296,11 @@ interface DiscordComponent {
   media?: { url: string };
   description?: string;
 }
+
+type DiscordComponentAccessory = DiscordComponent;
 ```
+
+Select menus show `placeholder`, or `label` when there is none, or "Make a selection".
 
 ### Component Types
 
@@ -315,7 +320,7 @@ interface DiscordComponent {
 
 | Type | Name | Description |
 |------|------|-------------|
-| `9` | Section | Section with optional accessory |
+| `9` | Section | Text with an optional Thumbnail or Button beside it |
 | `10` | TextDisplay | Rich text display |
 | `11` | Thumbnail | Small image |
 | `12` | MediaGallery | Image grid |

@@ -198,6 +198,21 @@ describe("createTranscript", () => {
     expect(poll.isFinalized).toBe(true);
   });
 
+  test("section accessories and select placeholders are kept", async () => {
+    const { channel, add } = fakeChannel();
+    const section = (accessory: object) => ({ type: 9, components: [{ type: 10, content: "text" }], accessory });
+    const components = [
+      section({ type: 2, style: 5, label: "Docs", url: "https://example.com", emoji: { name: "📘" } }),
+      section({ type: 11, media: { url: "https://cdn.example/t.png" }, description: "alt", spoiler: true }),
+      { type: 1, components: [{ type: 3, custom_id: "pick", placeholder: "Pick a role", options: [] }] },
+    ];
+    add(1, "", { extra: { components: components.map((c) => ({ toJSON: () => c })) } });
+    const [button, thumbnail, row] = embeddedData((await createTranscript(channel, { includeJson: true })).html).messages[0].components;
+    expect(button.accessory).toEqual({ type: 2, style: 5, label: "Docs", url: "https://example.com", emoji: { name: "📘", animated: false } });
+    expect(thumbnail.accessory).toEqual({ type: 11, media: { url: "https://cdn.example/t.png" }, description: "alt", spoiler: true });
+    expect(row.components[0].placeholder).toBe("Pick a role");
+  });
+
   test("interaction metadata without a command name renders as a generic command", async () => {
     const { channel, add } = fakeChannel();
     const bob = { id: id(9002), username: "bob", globalName: "Bob", avatar: null, bot: false, discriminator: "0" };

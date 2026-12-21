@@ -96,9 +96,9 @@ interface MarkdownContext {
 
 /** Transcript data plus lookups computed once per render */
 interface RenderData extends TranscriptData {
-  /** Every message author and mentioned user, so any <@userId> can resolve */
+  /** Authors and mentioned users of every rendered message and reply target, so any <@userId> can resolve */
   mentions: Mention[];
-  /** IDs of messages present in this transcript, so replies can link to their target */
+  /** IDs of every rendered message, so replies can link to their target */
   messageIds: Set<string>;
 }
 
@@ -319,11 +319,20 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
   }
 
   if (opts.expandThreads) {
-    parts.push(`document.addEventListener('click',function(e){
-var tog=e.target.closest('.discord-thread-expand-toggle');
-if(tog){var cont=tog.closest('.discord-thread-expand');if(cont){cont.classList.toggle('expanded');
-var sp=tog.querySelector('span');if(sp)sp.textContent=cont.classList.contains('expanded')?'Hide thread':'Show thread'}}
-});`);
+    // Collapsed messages have no position to scroll to, so a #msg- link first opens the thread around its target
+    parts.push(`(function(){
+function toggle(cont){var open=cont.classList.toggle('expanded');
+cont.querySelector('.discord-thread-expand-toggle span').textContent=open?'Hide thread':'Show thread'}
+function openTo(hash){if(hash.indexOf('#msg-')!==0)return null;
+var el=document.getElementById(hash.slice(1)),sel='.discord-thread-expand:not(.expanded)',cont=el&&el.closest(sel);if(!cont)return null;
+while(cont){toggle(cont);cont=cont.closest(sel)}return el}
+function fromHash(){var el=openTo(location.hash);if(el)el.scrollIntoView({block:'start'})}
+document.addEventListener('click',function(e){
+var tog=e.target.closest('.discord-thread-expand-toggle');if(tog)toggle(tog.parentElement);
+var a=e.target.closest('a[href^="#msg-"]');if(a)openTo(a.getAttribute('href'));
+});
+window.addEventListener('hashchange',fromHash);
+fromHash()})();`);
   }
 
   return parts.join("\n");
@@ -357,9 +366,11 @@ show();fromHash()})();`;
 function renderTranscript(transcript: TranscriptData, opts: TranscriptOptions): string {
   const parts: string[] = [];
 
+  const rendered = renderedMessages(transcript.messages, opts);
+  const replyTargets = rendered.flatMap((m) => m.referencedMessage ?? []);
   const mentions: Mention[] = [];
   const seenIds = new Set<string>();
-  for (const msg of transcript.messages) {
+  for (const msg of [...rendered, ...replyTargets]) {
     if (!seenIds.has(msg.author.id)) {
       seenIds.add(msg.author.id);
       mentions.push({ id: msg.author.id, username: msg.author.globalName || msg.author.username });
@@ -374,7 +385,7 @@ function renderTranscript(transcript: TranscriptData, opts: TranscriptOptions): 
   const data: RenderData = {
     ...transcript,
     mentions,
-    messageIds: new Set(transcript.messages.map((m) => m.id)),
+    messageIds: new Set(rendered.map((m) => m.id)),
   };
 
   const tools = renderTools(opts);
@@ -425,6 +436,18 @@ function renderTranscript(transcript: TranscriptData, opts: TranscriptOptions): 
   );
 
   return parts.join("\n");
+}
+
+/** The thread messages shown inline under a message; system messages never show their thread */
+function expandedThreadMessages(message: DiscordMessage, opts: TranscriptOptions): DiscordMessage[] {
+  if (!opts.expandThreads || opts.showThreads === false || getSystemMessageText(message)) return [];
+  return message.thread?.messages ?? [];
+}
+
+/** Top-level messages followed by those in expanded threads, at any depth */
+function renderedMessages(messages: DiscordMessage[], opts: TranscriptOptions): DiscordMessage[] {
+  const inThreads = messages.flatMap((m) => expandedThreadMessages(m, opts));
+  return inThreads.length ? [...messages, ...renderedMessages(inThreads, opts)] : messages;
 }
 
 function seenAuthors(messages: DiscordMessage[]): number {
@@ -688,11 +711,12 @@ ${botBadge}${pinIcon}${timestamp}${headerEdited}
 ${threadCount}
 </div>`);
 
-    if (opts.expandThreads && message.thread.messages?.length) {
+    const threadMessages = expandedThreadMessages(message, opts);
+    if (threadMessages.length) {
       parts.push(`<div class="discord-thread-expand">
 <div class="discord-thread-expand-toggle">${ICONS.chevron} <span>Show thread</span></div>
 <div class="discord-thread-expand-content">`);
-      for (const threadMsg of message.thread.messages) {
+      for (const threadMsg of threadMessages) {
         parts.push(renderMessage(threadMsg, opts, data, true));
       }
       parts.push(`</div></div>`);
@@ -954,7 +978,7 @@ function renderSingleComponent(
   switch (c.type) {
     // V1: ActionRow
     case 1:
-      return renderActionRow(c);
+      return renderActionRow(c, customRenderers);
 
     // V1: Button
     case 2:
@@ -1001,18 +1025,18 @@ function renderSingleComponent(
   }
 }
 
-function renderActionRow(row: DiscordComponent): string {
-  const items = (row.components ?? []).map((c) => {
-    if (c.type === 2) return renderButton(c);
-    if (c.type >= 3 && c.type <= 8) return renderSelect(c);
-    return "";
-  });
-  return `<div class="discord-component-row">${items.join("")}</div>`;
+/** Rows show buttons and selects (types 2-8), plus any type that has a custom renderer */
+function renderActionRow(
+  row: DiscordComponent,
+  customRenderers?: Record<number, (component: DiscordComponent) => string>,
+): string {
+  const items = (row.components ?? []).filter((c) => (c.type >= 2 && c.type <= 8) || customRenderers?.[c.type]);
+  return `<div class="discord-component-row">${renderComponents(items, undefined, customRenderers)}</div>`;
 }
 
 /** Select menus (types 3-8) are shown as their closed placeholder */
 function renderSelect(c: DiscordComponent): string {
-  return `<div class="discord-select"><span class="discord-select-placeholder">${esc(c.label || "Make a selection")}</span></div>`;
+  return `<div class="discord-select"><span class="discord-select-placeholder">${esc(c.placeholder || c.label || "Make a selection")}</span></div>`;
 }
 
 function renderButton(c: DiscordComponent): string {
@@ -1048,10 +1072,17 @@ function renderSection(
   customRenderers?: Record<number, (component: DiscordComponent) => string>,
 ): string {
   const textParts = renderComponents(c.components ?? [], ctx, customRenderers);
-  const accessory = c.accessory?.media?.url
-    ? `<div class="discord-v2-section-accessory"><img src="${esc(resolveMedia(c.accessory.media.url))}" alt="${esc(c.accessory.description ?? "")}" class="discord-v2-thumbnail-img" loading="lazy" /></div>`
-    : "";
-  return `<div class="discord-v2-section">${textParts}${accessory}</div>`;
+  const accessory = c.accessory ? renderAccessory(c.accessory, customRenderers) : "";
+  const accessoryHtml = accessory ? `<div class="discord-v2-section-accessory">${accessory}</div>` : "";
+  return `<div class="discord-v2-section"><div class="discord-v2-section-text">${textParts}</div>${accessoryHtml}</div>`;
+}
+
+function renderAccessory(
+  c: DiscordComponent,
+  customRenderers?: Record<number, (component: DiscordComponent) => string>,
+): string {
+  if (customRenderers?.[c.type]) return customRenderers[c.type](c);
+  return c.type === 2 ? renderButton(c) : renderThumbnailImage(c);
 }
 
 function renderTextDisplay(
@@ -1062,9 +1093,13 @@ function renderTextDisplay(
 }
 
 function renderThumbnail(c: DiscordComponent): string {
+  const image = renderThumbnailImage(c);
+  return image ? `<div class="discord-v2-thumbnail">${image}</div>` : "";
+}
+
+function renderThumbnailImage(c: DiscordComponent): string {
   if (!c.media?.url) return "";
-  const desc = c.description ?? "";
-  return `<div class="discord-v2-thumbnail"><img src="${esc(resolveMedia(c.media.url))}" alt="${esc(desc)}" class="discord-v2-thumbnail-img" loading="lazy" /></div>`;
+  return `<img src="${esc(resolveMedia(c.media.url))}" alt="${esc(c.description ?? "")}" class="discord-v2-thumbnail-img" loading="lazy" />`;
 }
 
 function renderMediaGallery(c: DiscordComponent): string {
