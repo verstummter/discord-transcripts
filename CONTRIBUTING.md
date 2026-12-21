@@ -4,7 +4,7 @@ Thanks for helping out. This is a small project, so the process is light.
 
 ## Setup
 
-You need [Bun](https://bun.sh) and Node.js 20 or newer.
+You need [Bun](https://bun.sh) and Node.js 20.19 or newer.
 
 ```bash
 bun install
