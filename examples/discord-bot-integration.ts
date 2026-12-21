@@ -1,5 +1,5 @@
 /**
- * Example: Discord.js Bot with discord-transcript
+ * Example: slash command that replies with a channel transcript
  */
 
 import {

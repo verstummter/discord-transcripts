@@ -129,7 +129,8 @@ function renderLists(html: string): string {
   return out.join("\n");
 }
 
-function escapeHtml(text: string): string {
+/** @internal */
+export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

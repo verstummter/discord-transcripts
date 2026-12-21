@@ -339,7 +339,7 @@ function transformSnapshots(msg: Message): DiscordMessageSnapshot[] | undefined 
 function transformComponent(raw: any): DiscordComponent {
   const result: DiscordComponent = { type: raw.type };
 
-  // V1: ActionRow (1), Button (2), Selects (3-8), TextInput (4)
+  // V1: ActionRow (1), Button (2), TextInput (4), Selects (3, 5-8)
   if (raw.style !== undefined) result.style = raw.style;
   if (raw.label) result.label = raw.label;
   if (raw.custom_id) result.customId = raw.custom_id;

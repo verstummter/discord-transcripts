@@ -14,6 +14,7 @@ import type {
   DiscordSticker,
 } from "../types/discord.js";
 import {
+  escapeHtml as esc,
   parseDiscordMarkdown,
   formatMessageTimestamp,
   getAvatarUrl,
@@ -56,15 +57,6 @@ const ICONS = {
   calendar: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>',
   chevron: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9.29 6.71a1 1 0 0 0 0 1.41L13.17 12l-3.88 3.88a1 1 0 1 0 1.42 1.41l4.59-4.59a1 1 0 0 0 0-1.41L10.71 6.7a1 1 0 0 0-1.42 0z"/></svg>',
 };
-
-function esc(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
 
 /** Sanitize a URL: only allow http/https schemes and safe data: MIME types */
 function sanitizeUrl(url: string): string {
@@ -237,7 +229,6 @@ var img=e.target;if(img.tagName==='IMG'&&img.src.indexOf('/emojis/')!==-1&&img.s
 function u(){tt.classList.toggle('visible',(window.pageYOffset||document.documentElement.scrollTop)>600)}
 window.addEventListener('scroll',u,{passive:true});u()})();`);
 
-  // Light/dark theme toggle
   if (opts.enableThemeToggle) {
     parts.push(`(function(){
 var btn=document.getElementById('discord-theme-toggle'),root=document.querySelector('.discord-transcript');
@@ -251,7 +242,6 @@ document.body.style.background=light?'#fff':'#313338';
 })();`);
   }
 
-  // Collapsible embeds
   if (opts.collapsibleEmbeds) {
     parts.push(`document.addEventListener('click',function(e){
 var tog=e.target.closest('.discord-embed-collapse');
@@ -259,7 +249,6 @@ if(tog){var embed=tog.closest('.discord-embed');if(embed)embed.classList.toggle(
 });`);
   }
 
-  // Copy message button
   if (opts.enableCopyButton) {
     parts.push(`document.addEventListener('click',function(e){
 var btn=e.target.closest('.discord-copy-btn');
@@ -269,7 +258,6 @@ navigator.clipboard.writeText((c.textContent||'').trim()).then(function(){btn.da
 });`);
   }
 
-  // Image lightbox
   if (opts.enableLightbox) {
     parts.push(`(function(){
 var lb=document.getElementById('discord-lightbox'),lbi=document.getElementById('discord-lightbox-img'),lbl=document.getElementById('discord-lightbox-link');
@@ -283,7 +271,6 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList
 })();`);
   }
 
-  // Message search
   if (opts.enableSearch) {
     parts.push(`(function(){
 var inp=document.getElementById('discord-search-input'),cnt=document.getElementById('discord-search-count'),empty=document.getElementById('discord-search-empty'),bar=document.getElementById('discord-search');
@@ -315,7 +302,6 @@ if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&tag!=='INPUT'&&tag!=='TEXTARE
 })();`);
   }
 
-  // Date navigation
   if (opts.enableDateNav) {
     parts.push(`(function(){
 var list=document.getElementById('discord-date-nav-list'),tog=document.getElementById('discord-date-nav-toggle');
@@ -332,7 +318,6 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
 })();`);
   }
 
-  // Thread expansion toggle
   if (opts.expandThreads) {
     parts.push(`document.addEventListener('click',function(e){
 var tog=e.target.closest('.discord-thread-expand-toggle');
@@ -470,7 +455,7 @@ function renderHeader(data: TranscriptData, tools: string, participants: number)
   const guildName = guild?.name
     ? `<span class="discord-guild-name">${esc(guild.name)}</span><span class="discord-header-sep">${ICONS.chevron}</span>`
     : "";
-  const channelIcon = getChannelIconHtml(channel.type);
+  const channelIcon = `<span class="discord-channel-icon">${getChannelIcon(channel.type)}</span>`;
   const topic = channel.topic
     ? `<div class="discord-channel-topic" title="${esc(channel.topic)}">${esc(channel.topic)}</div>`
     : "";
@@ -493,10 +478,6 @@ ${tools}
 <div class="discord-transcript-meta"><span>${messageCount} ${messageCount === 1 ? "message" : "messages"}</span>${people}${genAt}</div>
 </div>
 </div>`;
-}
-
-function getChannelIconHtml(type: number): string {
-  return `<span class="discord-channel-icon">${getChannelIcon(type)}</span>`;
 }
 
 /** Voice and stage, announcement, thread, otherwise text */
@@ -563,16 +544,19 @@ ${author}${system.html}
   }
 
   // Slash command / interaction context
-  if (message.interaction && isGroupStart) {
-    const intUser = message.interaction.user;
+  if (message.interaction) {
+    const { name: commandName, user: intUser } = message.interaction;
     const intAvatar = opts.showAvatars !== false
       ? `<img src="${esc(resolveMedia(getAvatarUrl(intUser.id, intUser.avatar, intUser.discriminator)))}" alt="" class="discord-reply-avatar" width="16" height="16" loading="lazy" />`
+      : "";
+    const command = commandName
+      ? `<span class="discord-interaction-command">${ICONS.slashCommand}${esc(commandName)}</span>`
       : "";
     parts.push(`<div class="discord-interaction-context">
 ${intAvatar}
 <span class="discord-interaction-user">${esc(intUser.globalName || intUser.username)}</span>
-<span class="discord-interaction-label"> used ${message.interaction.name ? "" : "a command"}</span>
-${message.interaction.name ? `<span class="discord-interaction-command">${ICONS.slashCommand}${esc(message.interaction.name)}</span>` : ""}
+<span class="discord-interaction-label"> used ${command ? "" : "a command"}</span>
+${command}
 </div>`);
   }
 
@@ -674,21 +658,11 @@ ${botBadge}${pinIcon}${timestamp}${headerEdited}
     const atts = message.voiceMessage
       ? message.attachments.filter(a => !a.contentType?.startsWith("audio/"))
       : message.attachments;
-    if (atts.length) {
-      parts.push(`<div class="discord-attachments">`);
-      for (const att of atts) {
-        parts.push(renderAttachment(att, opts.maxImageWidth));
-      }
-      parts.push(`</div>`);
-    }
+    if (atts.length) parts.push(renderAttachments(atts, opts));
   }
 
   if (opts.showEmbeds !== false && message.embeds?.length) {
-    parts.push(`<div class="discord-embeds">`);
-    for (const embed of message.embeds) {
-      parts.push(renderEmbed(embed, data, opts.collapsibleEmbeds));
-    }
-    parts.push(`</div>`);
+    parts.push(renderEmbeds(message.embeds, opts, data));
   }
 
   if (message.components?.length) {
@@ -755,17 +729,11 @@ function renderForwarded(
   }
 
   if (opts.showAttachments !== false && snapshot.attachments?.length) {
-    parts.push(`<div class="discord-attachments">`);
-    for (const att of snapshot.attachments) parts.push(renderAttachment(att, opts.maxImageWidth));
-    parts.push(`</div>`);
+    parts.push(renderAttachments(snapshot.attachments, opts));
   }
 
   if (opts.showEmbeds !== false && snapshot.embeds?.length) {
-    parts.push(`<div class="discord-embeds">`);
-    for (const embed of snapshot.embeds) {
-      parts.push(renderEmbed(embed, data, opts.collapsibleEmbeds));
-    }
-    parts.push(`</div>`);
+    parts.push(renderEmbeds(snapshot.embeds, opts, data));
   }
 
   if (snapshot.timestamp && opts.showTimestamps !== false) {
@@ -774,6 +742,11 @@ function renderForwarded(
 
   parts.push(`</div>`);
   return parts.join("\n");
+}
+
+function renderEmbeds(embeds: DiscordEmbed[], opts: TranscriptOptions, data: RenderData): string {
+  const items = embeds.map((embed) => renderEmbed(embed, data, opts.collapsibleEmbeds));
+  return [`<div class="discord-embeds">`, ...items, `</div>`].join("\n");
 }
 
 function renderEmbed(embed: DiscordEmbed, ctx?: MarkdownContext, collapsible?: boolean): string {
@@ -895,6 +868,11 @@ function renderEmbed(embed: DiscordEmbed, ctx?: MarkdownContext, collapsible?: b
 
   parts.push(`</div>`);
   return parts.join("\n");
+}
+
+function renderAttachments(attachments: DiscordAttachment[], opts: TranscriptOptions): string {
+  const items = attachments.map((att) => renderAttachment(att, opts.maxImageWidth));
+  return [`<div class="discord-attachments">`, ...items, `</div>`].join("\n");
 }
 
 function renderAttachment(att: DiscordAttachment, maxWidth = 400): string {
@@ -1338,33 +1316,24 @@ function pollResultText(message: DiscordMessage): SystemMessage {
 
 function groupMessages(messages: DiscordMessage[]): DiscordMessage[][] {
   const groups: DiscordMessage[][] = [];
-  let current: DiscordMessage[] = [];
-
+  let prev: DiscordMessage | undefined;
   for (const msg of messages) {
-    if (current.length === 0) {
-      current.push(msg);
-      continue;
-    }
-    const prev = current[current.length - 1];
-    const sameAuthor = prev.author.id === msg.author.id;
-    const withinTimeout =
-      new Date(msg.timestamp).getTime() - new Date(prev.timestamp).getTime() < 7 * 60 * 1000;
-    const isRegular =
-      (msg.type === 0 || msg.type === 19) && (prev.type === 0 || prev.type === 19);
-    // Replies and command responses open a new group so their header line is shown
-    const standalone = !!(msg.referencedMessage || msg.messageReference || msg.interaction);
-
-    const sameDay = isSameDay(prev.timestamp, msg.timestamp);
-
-    if (sameAuthor && withinTimeout && isRegular && !standalone && sameDay) {
-      current.push(msg);
-    } else {
-      groups.push(current);
-      current = [msg];
-    }
+    if (prev && continuesGroup(prev, msg)) groups[groups.length - 1].push(msg);
+    else groups.push([msg]);
+    prev = msg;
   }
-  if (current.length > 0) groups.push(current);
   return groups;
+}
+
+function continuesGroup(prev: DiscordMessage, msg: DiscordMessage): boolean {
+  const sameAuthor = prev.author.id === msg.author.id;
+  const withinTimeout =
+    new Date(msg.timestamp).getTime() - new Date(prev.timestamp).getTime() < 7 * 60 * 1000;
+  const isRegular =
+    (msg.type === 0 || msg.type === 19) && (prev.type === 0 || prev.type === 19);
+  // Replies and command responses open a new group so their header line is shown
+  const standalone = !!(msg.referencedMessage || msg.messageReference || msg.interaction);
+  return sameAuthor && withinTimeout && isRegular && !standalone && isSameDay(prev.timestamp, msg.timestamp);
 }
 
 function isSameDay(a: string, b: string): boolean {
